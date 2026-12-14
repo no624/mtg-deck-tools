@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MTG Deck Tools</title>
+<meta name="description" content="Build, analyze and playtest Magic: The Gathering Commander decks with AI, with real card images and live prices from Scryfall.">
+<script src="shared.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f0d16);--ink:light-dark(#1b1726,#eeebf5);--mute:light-dark(#625d70,#a39eb2);--line:light-dark(#e4e1ea,#2a2638);--soft:light-dark(#f5f3f9,#17141f);--mat:#2a1d4e;--W:#efe6c4;--U:#2b82c9;--B:#4a3f48;--R:#d2472c;--G:#2f8a4e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;line-height:1.05;margin:0;text-wrap:balance}
+.wrap{max-width:1040px;margin:0 auto;padding:0 max(4vw,16px)}
+header{background:var(--mat);color:#f2eefc}
+header .wrap{display:flex;align-items:center;gap:12px;padding-block:12px}
+header h1{font-size:22px;margin-right:auto}
+.pips{display:inline-flex;gap:4px}.pip{width:14px;height:14px;border-radius:50%;border:1.5px solid rgba(255,255,255,.4)}
+.hero{background:var(--mat);color:#f2eefc;padding:28px 0 44px}
+.hero h2{font-size:clamp(32px,5vw,52px);margin-bottom:10px}
+.hero p{max-width:60ch;color:#d6cdf0;margin:0}
+.apps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;margin-top:-26px}
+.app{display:block;text-decoration:none;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 8px 24px rgba(20,10,40,.12);border-top:6px solid var(--c)}
+.app h3{font-size:24px;margin-bottom:6px}
+.app p{margin:0 0 10px;color:var(--mute)}
+.app ul{margin:0;padding-left:18px;font-size:15px}
+.app span.go{display:inline-block;margin-top:12px;font-weight:700}
+.setup{padding:34px 0 50px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:24px}
+.setup h3{font-size:22px;margin-bottom:10px}
+.setup ol,.setup ul{padding-left:20px;margin:0}.setup li{margin-bottom:6px}
+.status{border-radius:14px;padding:14px 16px;background:var(--soft);border:1px solid var(--line);margin-bottom:12px}
+.btn{min-height:48px;border-radius:12px;border:0;background:var(--mat);color:#fff;padding:0 18px;font:inherit;font-weight:700;cursor:pointer}
+a{color:inherit}
+</style>
+</head>
+<body>
+<header><div class="wrap"><span class="pips" aria-hidden="true"><i class="pip" style="background:var(--W)"></i><i class="pip" style="background:var(--U)"></i><i class="pip" style="background:var(--B)"></i><i class="pip" style="background:var(--R)"></i><i class="pip" style="background:var(--G)"></i></span><h1>MTG Deck Tools</h1></div></header>
+<section class="hero"><div class="wrap"><h2>Build it. Check it. Test it.</h2><p>Three Commander tools powered by AI, with real card pictures, live prices and exact card data from Scryfall.</p></div></section>
+<main class="wrap">
+  <div class="apps">
+    <a class="app" href="deckforge.html" style="--c:#2a1d4e"><h3>Deckforge</h3><p>Build a deck by talking it through with AI.</p><ul><li>Asks what you want, then builds the full list</li><li>Keep or cut any card and it rebuilds around you</li><li>Real card pictures and today’s deck price</li></ul><span class="go">Open Deckforge →</span></a>
+    <a class="app" href="deckscope.html" style="--c:#0f4c48"><h3>Deckscope</h3><p>Analyze any deck you paste or upload.</p><ul><li>Bracket, power score and Game Changers</li><li>Infinite combos and how they work</li><li>Live price, upgrades and a card gallery</li></ul><span class="go">Open Deckscope →</span></a>
+    <a class="app" href="proving.html" style="--c:#6e1423"><h3>Proving Grounds</h3><p>Playtest your deck against AI opponents.</p><ul><li>Watch every game live on a real-card board</li><li>2,000 test hands for consistency</li><li>Results, star cards and upgrades</li></ul><span class="go">Open Proving Grounds →</span></a>
+  </div>
+  <div class="setup">
+    <div><h3>Setup</h3><div class="status" id="status"></div><button class="btn" type="button" id="set">Add or change API key</button></div>
+    <div><h3>Good to know</h3><ul>
+      <li>Your API key and your saved decks stay in this browser on this device. Use Menu → Download backup to move them to another device.</li>
+      <li>AI use is billed to your Anthropic account. A playtest of 3 games costs more than an analysis, which costs more than a chat message. Set a monthly limit at console.anthropic.com.</li>
+      <li>Card pictures, prices and card data come from <a href="https://scryfall.com" target="_blank" rel="noopener">Scryfall</a>. These tools aren’t affiliated with Wizards of the Coast or Scryfall.</li>
+    </ul></div>
+  </div>
+</main>
+<script>
+{
+const s=()=>{let k='';try{k=JSON.parse(localStorage.getItem('mtgtools.settings')||'{}').key||''}catch(e){}document.getElementById('status').innerHTML=k?'<b>AI is ready.</b> Your API key is saved on this device.':'<b>One step left:</b> add your Anthropic API key to switch on the AI. Get it at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>.'};
+s();document.getElementById('set').onclick=()=>window.mtOpenSettings('');
+document.addEventListener('close',s,true);
+}
+</script>
+</body>
+</html>

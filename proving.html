@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proving Grounds</title>
+<meta name="claude:search" content="Proving Grounds is a private Magic: The Gathering Commander playtester. Paste a decklist, pick the opponent's power and style, and AI plays full simulated games with your real shuffled draws, then reports wins, losses, life totals turn by turn, star cards, dead cards and recommended upgrades. It also goldfishes thousands of hands to measure mulligans, land drops and mana development, like a deck simulator or test-play table.">
+<script src="shared.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a sparring coach: blunt results, then exactly what to fix.
+   IDEA: a match scoresheet from a game-store event: record, game logs, then the coach's notes.
+   PICTURE: the win-loss record as big pennants, life-total duels drawn per game, mana-by-turn bars.
+   COLOUR and TYPE: deep crimson arena field, white sheet, gold for wins and marks, mana colours only on pips; Cinzel titles, Source Sans 3 body.
+   LAYOUT: header band, setup sheet, then results band and sections in a 1100px column; stacks under 600px. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#140c0e);--ink:light-dark(#1e1416,#f3eaeb);--mute:light-dark(#6b5a5d,#b5a2a5);--line:light-dark(#ecdfe1,#35242a);--soft:light-dark(#f8f3f4,#1d1316);--red:light-dark(#6e1423,#4a0f1a);--red2:light-dark(#8a1d30,#631627);--redink:#fbeff1;--gold:#d9a93b;--win:light-dark(#257a45,#6cc98c);--loss:light-dark(#b8321f,#f07a62);--opp:light-dark(#7a6a6d,#a89598);--W:#efe6c4;--U:#2b82c9;--B:#4a3f48;--R:#d2472c;--G:#2f8a4e;--C:#a7a2ad}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:Cinzel,Georgia,serif;line-height:1.1;margin:0;text-wrap:balance}
+button,select,textarea,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,16px)}
+a{color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--red);color:var(--redink)}
+.top .wrap{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-block:12px}
+.brand{display:flex;gap:10px;align-items:center;margin-right:auto}
+.brand h1{font-size:24px}
+.pips{display:inline-flex;gap:4px;vertical-align:middle}
+.pip{width:14px;height:14px;border-radius:50%;display:inline-block;border:1.5px solid rgba(255,255,255,.4)}
+.pip.W{background:var(--W)}.pip.U{background:var(--U)}.pip.B{background:var(--B)}.pip.R{background:var(--R)}.pip.G{background:var(--G)}
+.top select,.top button{min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:var(--red2);color:var(--redink);padding:0 12px;max-width:260px}
+</style>
+<header class="top"><div class="wrap">
+  <div class="brand"><span class="pips" aria-hidden="true"><i class="pip W"></i><i class="pip U"></i><i class="pip B"></i><i class="pip R"></i><i class="pip G"></i></span><h1>Proving Grounds</h1></div>
+  <select id="saved" aria-label="Past playtests"><option value="">Past playtests</option></select>
+  <button id="newBtn" type="button">New playtest</button>
+</div></header>
+
+<style>
+.setup{padding:28px 0 40px}
+.setup h2{font-size:clamp(30px,4.4vw,46px);margin-bottom:8px}
+.lead{color:var(--mute);margin:0 0 18px;max-width:66ch}
+.setup textarea{width:100%;min-height:240px;border-radius:14px;border:1px solid var(--line);background:var(--soft);padding:14px 16px;font:15px/1.5 ui-monospace,Menlo,monospace;resize:vertical}
+.row2{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.btn{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 18px;font-weight:700}
+.btn.primary{background:var(--red);color:var(--redink);border-color:var(--red);min-width:180px}
+.btn:disabled{opacity:.5;cursor:default}
+.file{position:relative;overflow:hidden;display:inline-grid;place-items:center}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.setup select{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;max-width:100%}
+.hint{font-size:14px;color:var(--mute);margin:8px 0 0}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;margin:22px 0}
+.grp b{display:block;font-size:15px;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;border-radius:22px;border:1px solid var(--line);background:var(--bg);padding:6px 14px}
+.chip[aria-pressed=true]{background:var(--red);color:var(--redink);border-color:var(--red)}
+.err{color:var(--loss);font-weight:600;margin-top:12px}
+.steps{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:8px;max-width:560px}
+.steps li{display:flex;gap:10px;align-items:center;color:var(--mute)}
+.steps li::before{content:"";width:14px;height:14px;border-radius:50%;border:2px solid var(--line);flex:none}
+.steps li.now{color:var(--ink);font-weight:600}.steps li.now::before{border-color:var(--gold);border-top-color:transparent;animation:spin .8s linear infinite}
+.steps li.done{color:var(--ink)}.steps li.done::before{background:var(--gold);border-color:var(--gold)}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+<section class="wrap setup" id="setup">
+  <h2>Put your deck to the test</h2>
+  <p class="lead">Paste your decklist. Your real deck is shuffled and dealt for every game, and AI plays both sides against an opponent of the power you pick. You get the results of every game, turn by turn, and a coach’s report on what to upgrade.</p>
+  <textarea id="list" spellcheck="false" aria-label="Decklist" placeholder="1 Lathril, Blade of the Elves
+1 Sol Ring
+1 Llanowar Elves
+…
+30 Forest
+
+Commander on the first line, or under a “Commander” heading."></textarea>
+  <div class="row2">
+    <span class="btn file" role="button">Upload decklist<input type="file" id="file" accept=".txt,.dek,.csv,.dec,text/plain" aria-label="Upload decklist file"></span>
+    <label for="cmdSel">Commander</label><select id="cmdSel"><option value="">Paste a list first</option></select>
+  </div>
+  <p class="hint" id="parseInfo">Works with exports from Moxfield, Archidekt, MTGO, Arena, Deckforge or Deckscope.</p>
+  <div class="opts" id="opts"></div>
+  <button class="btn primary" id="go" type="button">Start playtest</button>
+  <button class="btn" id="stop" type="button" hidden>Stop</button>
+  <ul class="steps" id="steps"></ul>
+  <div class="err" id="err" role="alert"></div>
+</section>
+
+<style>
+#res{display:none}#res.on{display:block}
+.band{background:var(--red);color:var(--redink)}
+.band .wrap{padding-block:28px 32px}
+.band h2{font-size:clamp(28px,4.4vw,46px)}
+.sub{color:#f0cfd5;margin:6px 0 20px}
+.figs{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:14px}
+.fig{background:rgba(255,255,255,.08);border-radius:14px;padding:16px 18px}
+.fig small{display:block;color:#f0cfd5;font-size:14px;font-weight:600}
+.fig .big{font:700 clamp(36px,5.4vw,58px)/1 Cinzel,Georgia,serif;margin:6px 0}
+.fig .big span{font-size:.45em}
+.fig .note{font-size:13px;color:#f0cfd5}
+.pen{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.pen i{width:30px;height:38px;clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%);display:grid;place-items:start center;padding-top:5px;font:700 13px/1 "Source Sans 3",sans-serif;font-style:normal}
+.pen .w{background:var(--gold);color:#1e1416}.pen .l{background:rgba(255,255,255,.22);color:#fff}.pen .d{background:rgba(255,255,255,.1);color:#fff;outline:1px dashed rgba(255,255,255,.4)}
+@media(max-width:800px){.figs{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.figs .fig:first-child{grid-column:1/-1}}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.acts .btn{min-height:44px;background:transparent;color:var(--redink);border-color:rgba(255,255,255,.35)}
+.toc{display:flex;gap:6px 16px;overflow-x:auto;padding-block:12px;border-bottom:1px solid var(--line);font-size:15px;font-weight:600}
+.toc a{flex:none;text-decoration:none;color:var(--mute)}
+@media(min-width:900px){.tocw{position:sticky;top:0;background:var(--bg);z-index:2}}
+.sec{padding:30px 0 10px;border-bottom:1px solid var(--line)}
+.sec h3{font-size:clamp(22px,2.6vw,28px);margin-bottom:12px}
+.sec p{max-width:72ch;margin:0 0 12px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-bottom:16px}
+.card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--soft)}
+.card h4{font-size:18px;margin-bottom:6px}
+.card p{font-size:15px;margin:0 0 6px}
+ul.li{margin:0 0 12px;padding-left:20px;max-width:76ch}ul.li li{margin-bottom:4px}
+.tag{display:inline-block;font-size:13px;font-weight:700;border-radius:6px;padding:1px 8px;margin-right:6px;background:var(--red);color:var(--redink)}
+.tag.w{background:var(--gold);color:#1e1416}.tag.l{background:var(--loss);color:#fff}.tag.n{background:var(--opp);color:#fff}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:14px;color:var(--mute)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.game{border:1px solid var(--line);border-radius:14px;margin-bottom:14px;background:var(--soft);overflow:hidden}
+.ghead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,260px);gap:14px;padding:14px 16px;align-items:center}
+.ghead h4{font-size:19px;margin-bottom:4px}
+.ghead p{margin:0;font-size:15px;color:var(--mute)}
+.life{position:relative;height:84px}
+.life svg{position:absolute;inset:0;width:100%;height:100%}
+.leg{font-size:13px;color:var(--mute);display:flex;gap:12px;margin-top:2px}
+.leg i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:4px}
+.game details{border-top:1px solid var(--line)}
+.game summary{padding:12px 16px;cursor:pointer;font-weight:600;min-height:44px}
+.log{padding:0 16px 14px}
+.log table td:first-child{width:3em;font-weight:700}
+.gnotes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;padding:0 16px 14px;font-size:15px}
+.gnotes b{display:block;font-size:14px;color:var(--mute)}
+@media(max-width:640px){.ghead{grid-template-columns:minmax(0,1fr)}}
+.bars{display:grid;gap:8px;max-width:760px;margin-bottom:14px}
+.br{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:15px}
+.br .t{height:14px;border-radius:7px;background:var(--soft);border:1px solid var(--line);overflow:hidden}
+.br .t i{display:block;height:100%;background:var(--red2);border-radius:7px}
+.br .n{text-align:right;font-variant-numeric:tabular-nums}
+.chipz{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.cz{font-size:14px;border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:2px 10px;text-decoration:none}
+.cz b{color:var(--mute);font-weight:700;margin-left:4px}
+.foot{font-size:14px;color:var(--mute);padding:22px 0 40px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+.toast.on{opacity:1}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mute)}.stack td:empty{display:none}.log table td:first-child{width:auto}}
+</style>
+<style>
+#arena{display:none;background:light-dark(#2a0b12,#12060a);color:#fbeff1;min-height:calc(100vh - 68px)}
+#arena.on{display:block}
+#arena .wrap{padding-block:18px 30px;display:grid;gap:14px}
+.ahead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.ahead h2{font-size:clamp(22px,3vw,30px)}
+.ahead p{margin:2px 0 0;color:#e2bcc4;font-size:15px}
+.ctrl{display:flex;flex-wrap:wrap;gap:6px}
+.ctrl button{min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.06);color:#fbeff1;padding:0 12px;font-weight:600}
+.ctrl button[aria-pressed=true]{background:#fbeff1;color:#2a0b12}
+.zone{border-radius:16px;background:rgba(255,255,255,.06);padding:14px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;transition:box-shadow .3s}
+.zone.act{box-shadow:0 0 0 2px var(--gold)}
+.opps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.lb{min-width:92px;text-align:center}
+.lb small{display:block;font-size:13px;color:#e2bcc4;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb b{display:block;font:700 46px/1 Cinzel,Georgia,serif;transition:color .3s}
+.lb b.hit{color:#ff8c78}.lb b.heal{color:#8fe3a8}
+.bd{display:flex;flex-wrap:wrap;gap:8px;min-height:52px;align-content:flex-start}
+.bd:empty::before{content:"Nothing on the battlefield yet";color:#c99aa3;font-size:14px;align-self:center}
+.tl{width:118px;min-height:50px;border-radius:8px;background:#f8f3df;color:#1e1416;border:2px solid #0d0507;padding:4px 7px;font:600 13px/1.15 "Source Sans 3",sans-serif;box-shadow:0 2px 4px rgba(0,0,0,.4);display:flex;align-items:center}
+.tl.op{background:#e9e1e3}
+.tl.new{animation:pop .5s ease-out;outline:2px solid var(--gold)}
+@keyframes pop{from{transform:translateY(-10px) scale(.85);opacity:0}to{transform:none;opacity:1}}
+.cap{text-align:center;padding:6px 4px;min-height:96px;display:grid;place-items:center}
+.cap .who{font-size:14px;font-weight:700;color:var(--gold);letter-spacing:.02em}
+.cap .what{font-size:clamp(18px,2.4vw,22px);line-height:1.35;max-width:62ch;margin:4px auto 0}
+.cap .drew{font-size:14px;color:#e2bcc4;margin-top:4px}
+.cap .dots i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gold);margin:0 3px;animation:bob 1.1s infinite}
+.cap .dots i:nth-child(2){animation-delay:.15s}.cap .dots i:nth-child(3){animation-delay:.3s}
+@keyframes bob{0%,100%{transform:none}50%{transform:translateY(-5px)}}
+.end{border-radius:16px;padding:18px;text-align:center;background:var(--gold);color:#1e1416}
+.end.l{background:#b8321f;color:#fff}.end.n{background:rgba(255,255,255,.15);color:#fff}
+.end h3{font-size:clamp(24px,3.4vw,34px)}
+.end p{margin:6px auto 0;max-width:60ch}
+.alog{border-top:1px solid rgba(255,255,255,.15);padding-top:10px;max-height:240px;overflow-y:auto;font-size:15px}
+.alog div{padding:4px 0;border-bottom:1px solid rgba(255,255,255,.07);color:#e9cfd4}
+.alog b{color:#fbeff1}
+.tl.has{width:92px;min-height:0;padding:0;border:0;background:none;box-shadow:none}.tl.has img{border-radius:5px;box-shadow:0 3px 8px rgba(0,0,0,.55)}
+.hand{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.hand .cimg{width:58px}.hand .cimg:not(.has){display:none}
+.drewc{display:flex;justify-content:center;gap:6px;margin-top:8px}.drewc .cimg{width:84px}.drewc .cimg:not(.has){display:none}
+@media(max-width:600px){.zone{grid-template-columns:minmax(0,1fr)}.lb{display:flex;gap:10px;align-items:baseline;text-align:left}.lb small{max-width:none}.tl{width:calc(50% - 4px)}.tl.has{width:calc(25% - 6px)}}
+</style>
+<section id="arena" aria-label="Live game"><div class="wrap">
+  <div class="ahead"><div><h2 id="aTitle">Game 1</h2><p id="aSub"></p></div>
+    <div class="ctrl"><button type="button" class="spd" data-s="slow">Slow</button><button type="button" class="spd" data-s="normal">Normal</button><button type="button" class="spd" data-s="fast">Fast</button><button type="button" id="pause">Pause</button><button type="button" id="skip">Skip to result</button><button type="button" id="aStop">Stop</button><button type="button" id="aBack" hidden>Back to results</button></div></div>
+  <div class="opps" id="oppZones"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="zone" id="youZone"><div class="lb"><small>You</small><b id="youLife">40</b></div><div class="bd" id="youBd"></div></div>
+  <div id="endBox"></div>
+  <div class="alog" id="alog"></div>
+</div></section>
+<div id="res">
+  <section class="band"><div class="wrap" id="band"></div></section>
+  <div class="tocw"><nav class="wrap toc"><a href="#s-coach">Upgrades</a><a href="#s-games">Games</a><a href="#s-cards">Card performance</a><a href="#s-gold">Consistency</a></nav></div>
+  <main class="wrap" id="body"></main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const L=a=>Array.isArray(a)?a:[];
+const norm=n=>String(n).toLowerCase().replace(/[’‘`]/g,"'").split(' // ')[0].trim();
+const BASICS=new Set(['plains','island','swamp','mountain','forest','wastes','snow-covered plains','snow-covered island','snow-covered swamp','snow-covered mountain','snow-covered forest']);
+const BN=['','Exhibition','Core','Upgraded','Optimized','cEDH'];
+const LS='proving.v1';
+const OPT={table:{label:'Table',v:['1 vs 1','4-player pod'],d:'1 vs 1'},power:{label:'Opponent power',v:['Match my deck','1 Exhibition','2 Core','3 Upgraded','4 Optimized','5 cEDH'],d:'Match my deck'},style:{label:'Opponent style',v:['Mixed','Aggro','Midrange','Control','Combo','Stax'],d:'Mixed'},games:{label:'Games',v:['1','3','5'],d:'3'},watch:{label:'Watching',v:['Watch games live','Results only'],d:'Watch games live'}};
+let pick=Object.fromEntries(Object.entries(OPT).map(([k,o])=>[k,o.d]));
+let sample=null,db=null,userId=null,busy=false,ctrl=null,saved={},run=null,parsed={cards:[],commanders:[]},saveQ=Promise.resolve(),toastT;
+const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+
+/* ---------- parsing ---------- */
+function cleanName(s){return s.replace(/\s+\*[A-Z]\*\s*/g,' ').replace(/\s+#.*$/,'').replace(/\s+\^.*$/,'').replace(/\s+\[[^\]]*\]\s*/g,' ').replace(/\s+\([A-Za-z0-9]{2,6}\)(\s+[A-Za-z0-9★-]+)?\s*$/,'').replace(/\s+\/\/?\s+/g,' // ').trim()}
+function parseList(text){
+  const out=[],cmds=[];let sec='main';
+  if(/<Cards\s/i.test(text)){for(const m of text.matchAll(/<Cards[^>]*Quantity="(\d+)"[^>]*Sideboard="(true|false)"[^>]*Name="([^"]+)"/gi))(m[2]==='true'?cmds:out).push({qty:+m[1],name:cleanName(m[3])});return{cards:out,commanders:cmds}}
+  const lines=text.split(/\r?\n/);let csv=null;
+  if(/^"?(count|quantity|qty)"?\s*,/i.test(lines[0]||'')){const h=lines[0].split(',').map(x=>x.replace(/"/g,'').trim().toLowerCase());csv={q:h.findIndex(x=>/count|quantity|qty/.test(x)),n:h.findIndex(x=>x==='name'||x==='card name'||x==='card')};lines.shift()}
+  for(const raw of lines){
+    const l=raw.trim();if(!l)continue;
+    if(csv){const cells=l.match(/("([^"]|"")*"|[^,]*)(,|$)/g).map(x=>x.replace(/,$/,'').replace(/^"|"$/g,'').replace(/""/g,'"'));if(cells[csv.n])out.push({qty:parseInt(cells[csv.q])||1,name:cleanName(cells[csv.n])});continue}
+    const h=l.replace(/^\/\/\s*/,'').replace(/:$/,'').toLowerCase();
+    if(/^(commanders?|command zone)(\s*\(\d+\))?$/.test(h)){sec='cmd';continue}
+    if(/^(deck|main ?deck|mainboard|main|companion|creatures?|instants?|sorcery|sorceries|artifacts?|enchantments?|planeswalkers?|lands?|battles?|other)(\s*\(\d+\))?$/.test(h)){sec='main';continue}
+    if(/^(sideboard|maybeboard|considering|tokens?|maybe)(\s*\(\d+\))?$/.test(h)){sec='skip';continue}
+    if(l.startsWith('//')||l.startsWith('#')||/^SB:/i.test(l))continue;
+    const m=l.match(/^(\d+)\s*x?\s+(.+)$/i);const it=m?{qty:+m[1],name:cleanName(m[2])}:{qty:1,name:cleanName(l)};
+    if(!it.name||sec==='skip')continue;(sec==='cmd'?cmds:out).push(it);
+  }
+  const merged=[],idx={};for(const c of out){const k=norm(c.name);if(idx[k]!=null)merged[idx[k]].qty+=c.qty;else{idx[k]=merged.length;merged.push({...c})}}
+  return{cards:merged,commanders:cmds};
+}
+function refreshParse(){
+  parsed=parseList($('#list').value);
+  const all=[...parsed.commanders,...parsed.cards],n=all.reduce((a,c)=>a+c.qty,0),sel=$('#cmdSel');
+  if(!all.length){sel.innerHTML='<option value="">Paste a list first</option>';$('#parseInfo').textContent='Works with exports from Moxfield, Archidekt, MTGO, Arena, Deckforge or Deckscope.';return}
+  const prev=sel.value,def=parsed.commanders.length?parsed.commanders.map(c=>c.name).join(' + '):parsed.cards[0].name;
+  const opts=[...new Set([def,...parsed.cards.filter(c=>c.qty===1&&!BASICS.has(norm(c.name))).map(c=>c.name)])];
+  sel.innerHTML=opts.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join('');if(prev&&opts.includes(prev))sel.value=prev;
+  $('#parseInfo').textContent=`Found ${n} cards (${all.length} different).${n!==100?' Commander decks have 100; it will still play what you gave it.':''}`;
+}
+function renderOpts(){$('#opts').innerHTML=Object.entries(OPT).map(([k,o])=>`<div class="grp"><b>${o.label}</b><div class="chips">${o.v.map(v=>`<button type="button" class="chip" data-k="${k}" data-v="${esc(v)}" aria-pressed="${pick[k]===v}">${esc(v)}</button>`).join('')}</div></div>`).join('')}
+
+/* ---------- AI helpers ---------- */
+function parseJSON(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<=a)return null;try{return JSON.parse(t.slice(a,b+1))}catch(e){return null}}
+async function ask(p,tries=2,onText,onRetry){
+  for(let i=0;i<tries;i++){
+    if(i&&onRetry)onRetry();
+    const res=await sample(p,{modelTier:'complex',cache:false,signal:ctrl.signal,...(onText?{onText:({text})=>onText(text)}:{})});
+    const j=parseJSON(res.text||'');if(j)return j;
+  }
+  throw{code:'parse'};
+}
+const deckText=r=>r.list.map(c=>c.qty+' '+c.name).join('\n');
+
+/* ---------- step 1: read the deck ---------- */
+async function readDeck(r){
+  const j=await ask(`You are a Magic: The Gathering rules expert. For every card in this Commander deck, give its data.
+Commander: ${r.commander}
+${deckText(r)}
+
+Return ONLY JSON: {"bracket":1-5 (your honest estimate of this deck's Commander bracket),"cards":[["Card Name",manaValue,"Land|Creature|Instant|Sorcery|Artifact|Enchantment|Planeswalker|Battle",mana,["tags"]]]}
+"mana" = how much extra mana per turn the card gives once it is on the battlefield or resolved (Llanowar Elves 1, Sol Ring 2, Cultivate 1, Arcane Signet 1, lands 0, everything else 0). Tags any of: ramp, draw, removal, wipe, counter, protection, tutor, wincon, engine. Include the commander and every card exactly once.`);
+  const info={};L(j.cards).forEach(c=>{if(Array.isArray(c)&&c[0])info[norm(c[0])]={mv:Math.max(0,parseInt(c[1])||0),type:String(c[2]||''),mana:Math.max(0,Math.min(5,parseInt(c[3])||0)),tags:L(c[4]).map(String)}});
+  try{await Scry.get([...r.commander.split(' + '),...r.list.map(c=>c.name)])}catch(x){}
+  [...r.commander.split(' + ').map(n=>({name:n})),...r.list].forEach(c=>{const s=Scry.info(c.name);if(!s)return;const k=norm(c.name);info[k]=info[k]||{mana:0,tags:[]};info[k].mv=Math.round(s.mv);info[k].type=Scry.mainType(s.type)});
+  r.info=info;r.bracket=Math.min(5,Math.max(1,parseInt(j.bracket)||3));
+}
+const inf=(r,n)=>r.info[norm(n)]||{mv:BASICS.has(norm(n))?0:3,type:BASICS.has(norm(n))?'Land':'',mana:0,tags:[]};
+const isLand=(r,n)=>/land/i.test(inf(r,n).type);
+
+/* ---------- step 2: goldfish ---------- */
+function library(r){const lib=[];r.list.forEach(c=>{for(let i=0;i<c.qty;i++)lib.push(c.name)});return lib}
+function mulligan(r,lib){
+  let deck=shuffle(lib),mulls=0,hand;
+  while(true){hand=deck.slice(0,7);const lands=hand.filter(n=>isLand(r,n)).length;if((lands>=2&&lands<=5)||mulls>=2)break;mulls++;deck=shuffle(lib)}
+  const rest=deck.slice(7),bottom=[];
+  for(let k=0;k<Math.max(0,mulls-1);k++){
+    const lands=hand.filter(n=>isLand(r,n)).length;
+    const pool=hand.map((n,i)=>[n,i]).filter(([n])=>lands>3?isLand(r,n):!isLand(r,n));
+    const pickOne=(pool.length?pool:hand.map((n,i)=>[n,i])).sort((a,b)=>inf(r,b[0]).mv-inf(r,a[0]).mv)[0];
+    bottom.push(hand.splice(pickOne[1],1)[0]);
+  }
+  return{hand,draws:rest,bottom,mulls};
+}
+function goldfish(r,N=2000){
+  const lib=library(r),T=8,cmdMV=r.commander.split(' + ').map(n=>inf(r,n).mv);
+  const st={mull:[0,0,0],land:Array(T).fill(0),mana:Array(T).fill(0),spells:Array(T).fill(0),cmd:Array(T+1).fill(0),screw:0,flood:0,stuck:{}};
+  for(let g=0;g<N;g++){
+    const{hand:h0,draws,mulls}=mulligan(r,lib);st.mull[mulls]++;
+    const hand=[...h0];let di=0,lands=0,rocks=0,cmdDone=cmdMV.map(()=>false),cmdTurn=T;
+    for(let t=0;t<T;t++){
+      if(t>0)hand.push(draws[di++]);
+      const li=hand.findIndex(n=>isLand(r,n));if(li>=0){hand.splice(li,1);lands++}
+      let mana=lands+rocks;st.mana[t]+=mana;if(lands>=t+1)st.land[t]++;
+      let cast=0;
+      const ramp=hand.filter(n=>!isLand(r,n)&&inf(r,n).mana>0).sort((a,b)=>inf(r,a).mv-inf(r,b).mv);
+      for(const n of ramp){const c=inf(r,n);if(c.mv<=mana){mana-=c.mv;hand.splice(hand.indexOf(n),1);rocks+=c.mana;cast++;if(c.mv===0)mana+=c.mana}}
+      cmdMV.forEach((mv,i)=>{if(!cmdDone[i]&&mv<=mana){mana-=mv;cmdDone[i]=true;cast++;if(cmdDone.every(Boolean)&&cmdTurn===T)cmdTurn=t}});
+      let go=true;while(go){go=false;const opts=hand.filter(n=>!isLand(r,n)&&inf(r,n).mv<=mana).sort((a,b)=>inf(r,b).mv-inf(r,a).mv);if(opts.length){const n=opts[0];mana-=inf(r,n).mv;hand.splice(hand.indexOf(n),1);cast++;go=true}}
+      st.spells[t]+=cast;
+    }
+    st.cmd[cmdTurn]++;
+    if(lands<4)st.screw++;if(lands>=8&&hand.length<=1)st.flood++;
+    hand.filter(n=>!isLand(r,n)).forEach(n=>st.stuck[n]=(st.stuck[n]||0)+1);
+  }
+  const pct=v=>Math.round(v/N*100);
+  const cum=[];let acc=0;st.cmd.forEach((v,i)=>{acc+=v;cum[i]=pct(acc)});
+  const lands=r.list.filter(c=>isLand(r,c.name)).reduce((a,c)=>a+c.qty,0);
+  const ramp=r.list.filter(c=>!isLand(r,c.name)&&inf(r,c.name).mana>0).reduce((a,c)=>a+c.qty,0);
+  const nl=r.list.filter(c=>!isLand(r,c.name));const avg=nl.length?nl.reduce((a,c)=>a+inf(r,c.name).mv*c.qty,0)/nl.reduce((a,c)=>a+c.qty,0):0;
+  r.gold={N,keep7:pct(st.mull[0]),mull1:pct(st.mull[1]),mull2:pct(st.mull[2]),land:st.land.map(pct),mana:st.mana.map(v=>+(v/N).toFixed(1)),spells:st.spells.map(v=>+(v/N).toFixed(1)),cmdBy:cum,cmdMV:cmdMV.reduce((a,b)=>a+b,0),screw:pct(st.screw),flood:pct(st.flood),stuck:Object.entries(st.stuck).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([n,v])=>[n,pct(v)]),lands,ramp,avg:+avg.toFixed(2)};
+}
+
+/* ---------- live viewer ---------- */
+let live=true,replaying=false;
+const SPD={slow:4200,normal:2400,fast:900};
+let speed='normal';try{speed=localStorage.getItem('proving.speed')||'normal'}catch(e){}
+const V={q:[],idx:0,gen:false,opps:null,game:null,meta:null,paused:false,skip:false,loopP:null,prev:{you:[],opp:[]},life:{you:40,opp:[]},total:1};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function wait(ms){let t=0;while(t<ms){if(V.skip||ctrl?.signal.aborted&&!replaying)return;if(!V.paused)t+=100;await sleep(100)}}
+function extractTurns(text){
+  const i=text.indexOf('"turns"');if(i<0)return[];const j=text.indexOf('[',i);if(j<0)return[];
+  const out=[];let d=0,s=-1,str=false,e=false;
+  for(let k=j+1;k<text.length;k++){const c=text[k];
+    if(str){if(e)e=false;else if(c==='\\')e=true;else if(c==='"')str=false;continue}
+    if(c==='"'){str=true;continue}
+    if(c==='{'){if(d===0)s=k;d++}else if(c==='}'){d--;if(d===0&&s>=0){try{out.push(JSON.parse(text.slice(s,k+1)))}catch(x){}s=-1}}else if(c===']'&&d===0)break}
+  return out;
+}
+function extractOpps(text){const m=text.match(/"opponents"\s*:\s*(\[[\s\S]*?\])\s*,\s*"turns"/);if(!m)return null;try{return JSON.parse(m[1])}catch(e){return null}}
+function showArena(){$('#setup').style.display='none';$('#res').classList.remove('on');$('#arena').classList.add('on');window.scrollTo(0,0)}
+function hideArena(){$('#arena').classList.remove('on')}
+function spdBtns(){document.querySelectorAll('.spd').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===speed));$('#pause').textContent=V.paused?'Resume':'Pause';$('#pause').setAttribute('aria-pressed',V.paused)}
+function viewerReset(){V.q=[];V.idx=0;V.opps=null;V.prev={you:[],opp:[]};V.life={you:40,opp:V.meta?.pod?[40,40,40]:[40]};$('#alog').innerHTML='';$('#endBox').innerHTML='';$('#youBd').innerHTML='';$('#youLife').textContent='40';renderOppZones();caption('','Shuffling up and drawing opening hands…',null,true)}
+function viewerStart(meta){
+  V.meta=meta;V.gen=false;V.game=null;V.skip=false;V.paused=false;viewerReset();showArena();
+  $('#aTitle').textContent=`Game ${meta.n}${replaying?'':' of '+V.total}`;
+  $('#aSub').textContent=`vs a Bracket ${meta.ob} ${meta.style} deck · you go ${meta.first?'first':'later'}${meta.mulls?` · ${meta.mulls} mulligan${meta.mulls>1?'s':''}`:''}`;
+  $('#aStop').hidden=replaying;$('#aBack').hidden=!replaying;spdBtns();
+  addLog(`<b>Opening hand:</b> ${esc(meta.hand.join(', '))}<span class="hand">${meta.hand.map(n=>`<span class="cimg" data-card="${esc(n)}" data-size="small"></span>`).join('')}</span>`);
+  if(!V.loopP)V.loopP=loop();
+}
+function viewerOpps(o){V.opps=L(o);renderOppZones();$('#aSub').textContent=`vs ${V.opps.map(x=>x.commander+' ('+x.style+')').join(', ')} · you go ${V.meta.first?'first':'later'}${V.meta.mulls?` · ${V.meta.mulls} mulligan${V.meta.mulls>1?'s':''}`:''}`}
+function renderOppZones(){
+  const n=V.meta?.pod?3:1;
+  $('#oppZones').innerHTML=Array.from({length:n},(_,k)=>`<div class="zone" id="oz${k}"><div class="lb"><small>${esc(V.opps?.[k]?.commander||'Opponent'+(n>1?' '+(k+1):''))}</small><b id="ol${k}">${V.life.opp[k]??40}</b></div><div class="bd" id="ob${k}"></div></div>`).join('');
+}
+function caption(who,what,drew,wait){$('#cap').innerHTML=`<div>${who?`<div class="who">${esc(who)}</div>`:''}<div class="what">${esc(what)}</div>${drew?`<div class="drew">Drew ${esc(drew)}</div><div class="drewc">${String(drew).split(/\s*[,;]\s*|\s+and\s+/).filter(Boolean).slice(0,3).map(n=>`<span class="cimg" data-card="${esc(n)}" data-size="small"></span>`).join('')}</div>`:''}${wait?'<div class="dots" style="margin-top:8px"><i></i><i></i><i></i></div>':''}</div>`}
+function viewerStatus(t){caption('',t,null,true)}
+function addLog(h){const A=$('#alog');A.insertAdjacentHTML('beforeend',`<div>${h}</div>`);A.scrollTop=A.scrollHeight}
+function paintBoard(el,list,prev,cls){el.innerHTML=L(list).map(n=>`<span class="tl cimg ${cls} ${prev.includes(String(n))?'':'new'}" data-card="${esc(n)}" data-size="small" title="${esc(n)}">${esc(n)}</span>`).join('');Scry.hydrate(el)}
+function setLife(el,v){const b=$(el);if(!b)return;const old=+b.textContent;b.textContent=v;b.classList.remove('hit','heal');if(v<old)b.classList.add('hit');else if(v>old)b.classList.add('heal')}
+function showYou(t){
+  caption(`Turn ${t.t} · You`,t.you||'No action.',t.drew);
+  $('#youZone').classList.add('act');document.querySelectorAll('#oppZones .zone').forEach(z=>z.classList.remove('act'));
+  const yb=L(t.board?.you).map(String);paintBoard($('#youBd'),yb,V.prev.you,'');V.prev.you=yb;
+}
+function showOpp(t){
+  caption(`Turn ${t.t} · ${V.meta.pod?'Opponents':(V.opps?.[0]?.commander||'Opponent')}`,t.opp||'No action.');
+  $('#youZone').classList.remove('act');document.querySelectorAll('#oppZones .zone').forEach(z=>z.classList.add('act'));
+  L(t.board?.opp).forEach((b,k)=>{const el=$('#ob'+k);if(!el)return;const list=L(b).map(String);paintBoard(el,list,V.prev.opp[k]||[],'op');V.prev.opp[k]=list});
+}
+function showLife(t){setLife('#youLife',+t.life?.you||0);L(t.life?.opp).forEach((v,k)=>setLife('#ol'+k,+v||0))}
+async function loop(){
+  while(true){
+    if(!$('#arena').classList.contains('on')){V.loopP=null;return}
+    if(V.idx<V.q.length&&!V.paused){
+      const t=V.q[V.idx];const yf=V.meta.first;
+      if(V.skip){showYou(t);showOpp(t);showLife(t)}
+      else if(yf){showYou(t);await wait(SPD[speed]);showOpp(t);showLife(t);await wait(SPD[speed])}
+      else{showOpp(t);await wait(SPD[speed]);showYou(t);showLife(t);await wait(SPD[speed])}
+      addLog(`<b>Turn ${esc(t.t)}.</b> ${t.drew?'Drew '+esc(t.drew)+'. ':''}${esc(t.you)} <b>Them:</b> ${esc(t.opp)} <b>Life</b> ${esc(t.life?.you)} / ${esc(L(t.life?.opp).join(', '))}`);
+      V.idx++;
+    }else if(V.gen&&V.idx>=V.q.length){V.loopP=null;return}
+    else{if(!V.paused)caption('',V.q.length?`Turn ${V.q.length+1} is being played…`:'Shuffling up and drawing opening hands…',null,true);await sleep(200)}
+  }
+}
+function viewerFinish(g){
+  V.game=g;const t=L(g.turns);
+  if(t.length>V.q.length)for(let k=V.q.length;k<t.length;k++)V.q.push(t[k]);
+  if(!V.opps&&g.opponents)viewerOpps(g.opponents);
+  V.gen=true;
+}
+async function viewerDrain(){
+  if(V.loopP)await V.loopP;
+  const g=V.game;if(!g)return;
+  const c=g.winner==='you'?'':g.winner==='opponent'?'l':'n';
+  $('#cap').innerHTML='';$('#youZone').classList.remove('act');document.querySelectorAll('#oppZones .zone').forEach(z=>z.classList.remove('act'));
+  $('#endBox').innerHTML=`<div class="end ${c}"><h3>${g.winner==='you'?'You win':g.winner==='opponent'?'You lose':'No winner'}${g.winTurn?' on turn '+esc(g.winTurn):''}</h3><p>${esc(g.ending)}</p></div>`;
+  V.skip=false;
+  if(!replaying)await wait(3500);
+}
+function replay(i){
+  const g=run.games[i];if(!g||busy)return;
+  replaying=true;live=true;V.total=run.games.length;
+  viewerStart({n:g.n,first:g.first,hand:L(g.hand),mulls:g.mulls||0,pod:L(g.opponents).length>1,style:g.style||'',ob:g.ob||run.bracket});
+  viewerOpps(g.opponents||[]);viewerFinish(g);viewerDrain();
+}
+
+/* ---------- step 3: games ---------- */
+async function playGame(r,i){
+  const{hand,draws,bottom,mulls}=mulligan(r,library(r));
+  const first=rnd(2)===0;const pod=r.opts.table==='4-player pod';
+  const ob=r.opts.power==='Match my deck'?r.bracket:parseInt(r.opts.power);
+  const style=r.opts.style==='Mixed'?['Aggro','Midrange','Control','Combo','Value'][rnd(5)]:r.opts.style;
+  if(live)viewerStart({n:i+1,first,hand,mulls,pod,style,ob,commander:r.commander});
+  const g=await ask(`You are simulating a game of Magic: The Gathering Commander as a strong, rules-accurate player piloting every deck. Play a realistic game and report it.
+
+YOUR DECK (the player's) — Commander: ${r.commander}
+${deckText(r)}
+
+THE PLAYER'S REAL SHUFFLED CARDS (use them exactly, in order; never use a card from their deck that has not been drawn, except the commander from the command zone):
+Opening hand after ${mulls} mulligan${mulls===1?'':'s'}: ${hand.join('; ')}${bottom.length?`\nPut on the bottom: ${bottom.join('; ')}`:''}
+Draws, in order, one per draw step (plus any extra draws, continuing down this list): ${draws.slice(0,40).map((n,k)=>(k+1)+'. '+n).join(' | ')}
+
+OPPONENT${pod?'S: three opponents':''}: ${pod?`three different decks around Bracket ${ob} (${BN[ob]}), one of them ${style}`:`a Bracket ${ob} (${BN[ob]}) ${style} Commander deck`}. Choose a real, fitting commander and realistic real cards for ${pod?'each':'it'}; draw for ${pod?'them':'it'} realistically.
+Turn order: the player goes ${first?'first':pod?'third':'second'}. ${pod?'In multiplayer nobody skips their first draw.':'The player going first skips their first draw.'}
+
+Rules: track lands, mana, life (40 each), commander damage (21), combat, removal and counters properly. Both sides make good decisions, including interaction against each other. Play until someone wins (or, in a pod, until the player wins or is eliminated). If nobody has won by the end of turn 14, stop and set winner "none". Count a "turn" as one full round.
+
+Return ONLY JSON, no code fences:
+{"opponents":[{"commander":"...","style":"..."}],"turns":[{"t":1,"drew":"card(s) the player drew this turn, or empty","you":"what the player did, under 30 words","opp":"what the opponent(s) did, under 35 words","life":{"you":40,"opp":[40${pod?',40,40':''}]},"board":{"you":["the player's permanents on the battlefield at end of this round, lands summarised as e.g. '5 lands', max 10, most important first"],"opp":[[${pod?'"opponent 1 permanents"],["opponent 2"],["opponent 3"':'"opponent permanents, same style, max 8"'}]]}}],
+Write "opponents" first and then each turn in order, so the game can be shown live as you write it."winner":"you|opponent|none","winTurn":7,"ending":"1-2 sentences on how it ended","mvp":["player's cards that mattered most"],"stuck":["player's cards that were drawn but stuck or useless"],"missing":["what the player's deck needed and lacked"],"keyMoments":["2-4 turning points"],"grade":"A-F for how the player's deck performed"}`,2,
+  text=>{if(!live)return;if(!V.opps){const o=extractOpps(text);if(o)viewerOpps(o)}const t=extractTurns(text);for(let k=V.q.length;k<t.length;k++)V.q.push(t[k])},
+  ()=>{if(live)viewerReset()});
+  g.first=first;g.mulls=mulls;g.hand=hand;g.style=style;g.ob=ob;g.n=i+1;
+  return g;
+}
+
+/* ---------- step 4: coach ---------- */
+async function coach(r){
+  const s=r.games.map(g=>`Game ${g.n} vs ${L(g.opponents).map(o=>o.commander+' ('+o.style+')').join(', ')}: ${g.winner==='you'?'WON':g.winner==='opponent'?'LOST':'NO RESULT'} turn ${g.winTurn}. ${g.ending} MVP: ${L(g.mvp).join(', ')}. Stuck: ${L(g.stuck).join(', ')}. Missing: ${L(g.missing).join(', ')}. Key: ${L(g.keyMoments).join(' / ')}`).join('\n');
+  const gd=r.gold;
+  r.coach=await ask(`You are an expert Commander deck coach. Here is a player's deck, solo test-hand statistics, and logs of simulated games against AI opponents. Give a frank playtest report and the best upgrades.
+
+Commander: ${r.commander}
+${deckText(r)}
+
+Solo stats (${gd.N} hands): keep 7 ${gd.keep7}%, one mulligan ${gd.mull1}%, two+ ${gd.mull2}%; land drop hit on turns 1-6: ${gd.land.slice(0,6).join('%, ')}%; average mana on turns 1-8: ${gd.mana.join(', ')}; commander cast by turn 4: ${gd.cmdBy[3]}%, by turn 6: ${gd.cmdBy[5]}%; mana screw ${gd.screw}%, flood ${gd.flood}%; ${gd.lands} lands, ${gd.ramp} ramp pieces, average mana value ${gd.avg}. Cards most often stuck in hand: ${gd.stuck.map(x=>x[0]+' '+x[1]+'%').join(', ')}.
+
+Games:
+${s}
+
+Return ONLY JSON: {"verdict":"2-3 sentences","rating":7.0,"strengths":["..."],"problems":[{"issue":"...","evidence":"from the games or stats"}],"upgrades":[{"add":"real card","cut":"card in the deck","why":"tie it to what happened"}],"mana":"advice on lands and ramp","play":["piloting tips learned from the games"],"nextTest":"what to test next"}
+Give 6-8 upgrades, each cutting a different card that is actually in the deck. rating 1-10 with one decimal.`);
+}
+
+/* ---------- run ---------- */
+const STEPS=n=>['Reading your deck','Goldfishing 2,000 test hands',...Array.from({length:n},(_,i)=>`Playing game ${i+1} of ${n}`),'Writing the coach’s report'];
+function setSteps(n,at){$('#steps').innerHTML=STEPS(n).map((s,i)=>`<li class="${i<at?'done':i===at?'now':''}">${esc(s)}</li>`).join('')}
+async function start(){
+  if(busy)return;refreshParse();$('#err').textContent='';
+  if(!parsed.cards.length&&!parsed.commanders.length){$('#err').textContent='Paste a decklist or upload a file first.';return}
+  if(!sample){$('#err').textContent='The AI connection isn’t available in this view. Open the page on claude.ai while signed in and try again.';return}
+  const cmd=$('#cmdSel').value||parsed.cards[0].name,cn=cmd.split(' + ').map(norm);
+  const list=[...parsed.commanders,...parsed.cards].filter(c=>!cn.includes(norm(c.name)));
+  run={id:uid(),created:Date.now(),updated:Date.now(),commander:cmd,list,opts:{...pick},games:[]};
+  await go(+pick.games,true);
+}
+async function go(n,fresh){
+  busy=true;ctrl=new AbortController();$('#go').disabled=true;$('#stop').hidden=false;
+  live=run.opts.watch!=='Results only';replaying=false;
+  if(!fresh&&!live){showSetup();}
+  try{
+    if(fresh){setSteps(n,0);await readDeck(run);setSteps(n,1);await new Promise(r=>setTimeout(r,30));goldfish(run);}
+    const start=run.games.length;V.total=start+n;
+    for(let i=0;i<n;i++){
+      setSteps(n,2+i);
+      const g=await playGame(run,start+i);run.games.push(g);run.updated=Date.now();persist();
+      if(live){viewerFinish(g);await viewerDrain()}
+    }
+    setSteps(n,2+n);if(live)viewerStatus('All games played. The coach is writing your report…');
+    await coach(run);setSteps(n,3+n);
+    run.updated=Date.now();persist();hideArena();renderRes();
+  }catch(e){
+    hideArena();
+    if(e?.name==='AbortError'||ctrl?.signal.aborted){if(run.games.length&&run.gold){persist();renderRes();toast('Stopped. Showing the games played so far.')}else{showSetup();$('#err').textContent='Stopped.'}}
+    else{
+      const msg=e?.code==='not_granted'?'Add your Anthropic API key under Menu, then start again.':e?.code==='rate_limited'?'The AI is busy. Wait a minute and try again.':'Something went wrong. '+(run?.games.length?'Your finished games are saved; ':'')+'Try again.';
+      if(run?.games.length&&run.gold){persist();renderRes();toast(msg)}else{showSetup();$('#err').textContent=msg}
+    }
+  }finally{busy=false;ctrl=null;$('#go').disabled=false;$('#stop').hidden=true}
+}
+
+/* ---------- render ---------- */
+const sf=n=>'https://scryfall.com/search?q='+encodeURIComponent('!"'+n+'"');
+const cz=(n,c)=>`<a class="cz" href="${sf(n)}" target="_blank" rel="noopener">${esc(n)}${c>1?`<b>×${c}</b>`:''}</a>`;
+function tally(key){const m={};run.games.forEach(g=>L(g[key]).forEach(n=>{n=String(n);m[n]=(m[n]||0)+1}));return Object.entries(m).sort((a,b)=>b[1]-a[1])}
+function lifeSVG(g){
+  const T=L(g.turns);if(!T.length)return'';
+  const ys=T.map(t=>+t.life?.you||0),os=T.map(t=>L(t.life?.opp).map(Number));
+  const mx=Math.max(40,...ys,...os.flat()),W=260,H=84,x=i=>T.length<2?W/2:i/(T.length-1)*(W-8)+4,y=v=>H-4-Math.max(0,v)/mx*(H-8);
+  const line=(arr,c,w,dash)=>`<polyline points="${arr.map((v,i)=>x(i)+','+y(v)).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" ${dash?'stroke-dasharray="4 3"':''} vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
+  const n=Math.max(0,...os.map(o=>o.length));let s='';
+  for(let k=0;k<n;k++)s+=line(os.map(o=>o[k]??0),'var(--opp)',2,true);
+  s+=line(ys,'var(--gold)',3);
+  return`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Life totals by turn"><line x1="0" x2="${W}" y1="${H-4}" y2="${H-4}" stroke="var(--line)"/>${s}</svg>`;
+}
+function renderRes(){
+  const r=run,G=r.games,w=G.filter(g=>g.winner==='you').length,l=G.filter(g=>g.winner==='opponent').length,nr=G.length-w-l;
+  const wt=G.filter(g=>g.winner==='you').map(g=>+g.winTurn).filter(Boolean);const avgW=wt.length?(wt.reduce((a,b)=>a+b,0)/wt.length).toFixed(1):'–';
+  const c=r.coach||{},gd=r.gold;
+  $('#setup').style.display='none';$('#res').classList.add('on');
+  $('#band').innerHTML=`<h2>${esc(r.commander)}</h2><p class="sub">${G.length} game${G.length>1?'s':''} · ${esc(r.opts.table)} · opponents at Bracket ${G[0]?.ob||r.bracket} · your deck reads as Bracket ${r.bracket} ${BN[r.bracket]}</p>
+  <div class="figs">
+   <div class="fig"><small>Record</small><div class="big">${w}–${l}${nr?`<span>–${nr}</span>`:''}</div><div class="pen">${G.map(g=>`<i class="${g.winner==='you'?'w':g.winner==='opponent'?'l':'d'}" title="Game ${g.n}">${g.winner==='you'?'W':g.winner==='opponent'?'L':'–'}</i>`).join('')}</div></div>
+   <div class="fig"><small>Win rate</small><div class="big">${G.length?Math.round(w/G.length*100):0}<span>%</span></div><div class="note">${nr?nr+' unfinished':'all games finished'}</div></div>
+   <div class="fig"><small>Average win turn</small><div class="big">${avgW}</div><div class="note">${wt.length?'when you won':'no wins yet'}</div></div>
+   <div class="fig"><small>Coach rating</small><div class="big">${c.rating?(+c.rating).toFixed(1):'–'}<span> /10</span></div><div class="note">Keeps its 7 ${gd.keep7}% of the time</div></div>
+  </div>
+  <div class="acts"><button class="btn" type="button" id="more">Play 3 more games</button><button class="btn" type="button" id="copy">Copy upgrade list</button><button class="btn" type="button" id="edit">Change deck or opponents</button></div>`;
+  const mv=tally('mvp'),st=tally('stuck'),ms=tally('missing');
+  $('#body').innerHTML=`
+  <section class="sec" id="s-coach"><h3>What to upgrade</h3>${c.verdict?`<p>${esc(c.verdict)}</p>`:'<p>The coach’s report didn’t finish. Press “Play 3 more games” to finish it.</p>'}
+   ${L(c.upgrades).length?`<div class="scroll"><table class="stack"><thead><tr><th>Add</th><th>Cut</th><th>Why</th></tr></thead><tbody>${L(c.upgrades).map(u=>`<tr><td><a href="${sf(u.add)}" target="_blank" rel="noopener">${esc(u.add)}</a></td><td>${esc(u.cut)}</td><td>${esc(u.why)}</td></tr>`).join('')}</tbody></table></div>`:''}
+   <div class="cols" style="margin-top:16px">
+    ${L(c.problems).length?`<div class="card"><h4>Problems found</h4><ul class="li">${L(c.problems).map(p=>`<li><b>${esc(p.issue)}</b> ${esc(p.evidence)}</li>`).join('')}</ul></div>`:''}
+    ${L(c.strengths).length?`<div class="card"><h4>What’s working</h4><ul class="li">${L(c.strengths).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}
+    ${c.mana||L(c.play).length?`<div class="card"><h4>Mana and piloting</h4>${c.mana?`<p>${esc(c.mana)}</p>`:''}<ul class="li">${L(c.play).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${c.nextTest?`<p><b>Test next:</b> ${esc(c.nextTest)}</p>`:''}</div>`:''}
+   </div></section>
+  <section class="sec" id="s-games"><h3>The games</h3>${G.map((g,gi)=>{const res=g.winner==='you'?'<span class="tag w">Win</span>':g.winner==='opponent'?'<span class="tag l">Loss</span>':'<span class="tag n">No result</span>';return`<div class="game"><div class="ghead"><div><h4>${res}Game ${g.n}${g.winTurn?` · turn ${esc(g.winTurn)}`:''}</h4><p>vs ${L(g.opponents).map(o=>esc(o.commander)+' ('+esc(o.style)+')').join(', ')} · you went ${g.first?'first':'later'}${g.mulls?` · ${g.mulls} mulligan${g.mulls>1?'s':''}`:''} · grade ${esc(g.grade||'–')}</p><p style="color:var(--ink);margin-top:6px">${esc(g.ending)}</p><button type="button" class="btn rp" data-i="${gi}" style="margin-top:10px;min-height:44px">Watch replay</button></div><div><div class="life">${lifeSVG(g)}</div><div class="leg"><span><i style="background:var(--gold)"></i>You</span><span><i style="background:var(--opp)"></i>Opponent${L(g.opponents).length>1?'s':''}</span></div></div></div>
+   <details><summary>Turn-by-turn log and notes</summary><div class="gnotes"><div><b>Opening hand</b>${esc(L(g.hand).join(', '))}</div><div><b>Turning points</b>${esc(L(g.keyMoments).join(' · '))}</div><div><b>Stars</b>${esc(L(g.mvp).join(', ')||'–')}</div><div><b>Dead weight</b>${esc(L(g.stuck).join(', ')||'–')}</div></div>
+   <div class="log scroll"><table class="stack"><thead><tr><th>Turn</th><th>You</th><th>Opponent${L(g.opponents).length>1?'s':''}</th><th class="num">Life</th></tr></thead><tbody>${L(g.turns).map(t=>`<tr><td>${esc(t.t)}</td><td>${esc(t.you)}</td><td>${esc(t.opp)}</td><td class="num">${esc(t.life?.you)} / ${esc(L(t.life?.opp).join(', '))}</td></tr>`).join('')}</tbody></table></div></details></div>`}).join('')}</section>
+  <section class="sec" id="s-cards"><h3>Card performance</h3><div class="cols">
+   <div class="card"><h4>Star cards</h4><div class="chipz">${mv.map(([n,k])=>cz(n,k)).join('')||'–'}</div></div>
+   <div class="card"><h4>Dead weight</h4><div class="chipz">${st.map(([n,k])=>cz(n,k)).join('')||'–'}</div></div>
+   <div class="card"><h4>What was missing</h4><ul class="li">${ms.map(([n,k])=>`<li>${esc(n)}${k>1?` (×${k})`:''}</li>`).join('')||'<li>Nothing obvious</li>'}</ul></div></div>
+   <p class="hint">×2 means it came up in two games.</p></section>
+  <section class="sec" id="s-gold"><h3>Consistency: ${gd.N.toLocaleString('en-US')} solo test hands</h3>
+   <p>${gd.lands} lands, ${gd.ramp} ramp pieces, average mana value ${gd.avg}. You keep your opening 7 <b>${gd.keep7}%</b> of the time, mulligan once ${gd.mull1}%, and twice or more ${gd.mull2}%. Mana screw (under 4 lands by turn 8) ${gd.screw}%, flood ${gd.flood}%.</p>
+   <div class="cols"><div><h4 style="font-size:17px;margin-bottom:8px">Hitting your land drop</h4><div class="bars">${gd.land.slice(0,6).map((v,i)=>`<div class="br"><span>Turn ${i+1}</span><span class="t"><i style="width:${v}%"></i></span><span class="n">${v}%</span></div>`).join('')}</div></div>
+   <div><h4 style="font-size:17px;margin-bottom:8px">Average mana available</h4><div class="bars">${gd.mana.map((v,i)=>`<div class="br"><span>Turn ${i+1}</span><span class="t"><i style="width:${Math.min(100,v/Math.max(...gd.mana)*100)}%"></i></span><span class="n">${v}</span></div>`).join('')}</div></div></div>
+   <p>Commander (${gd.cmdMV} mana) is out by turn 3 in <b>${gd.cmdBy[2]}%</b> of games, by turn 4 in <b>${gd.cmdBy[3]}%</b>, and by turn 6 in <b>${gd.cmdBy[5]}%</b>.</p>
+   ${gd.stuck.length?`<p><b>Most often still stuck in hand on turn 8:</b></p><div class="chipz">${gd.stuck.map(([n,v])=>cz(n,0).replace('</a>',` <b>${v}%</b></a>`)).join('')}</div>`:''}
+   <p class="hint">Solo test hands are simulated by the app itself (no opponent): it plays a land each turn, casts ramp first, then your commander, then the biggest spells it can afford. Colour requirements are ignored.</p></section>
+  <p class="foot">Games are simulated by AI using your real shuffled draws. The AI usually plays sensibly but can make rules mistakes or misplays, so treat a handful of games as a sparring session, not hard statistics. Play more games for a clearer picture.</p>`;
+  renderSaved();window.scrollTo(0,0);
+}
+function showSetup(){$('#res').classList.remove('on');$('#setup').style.display='';window.scrollTo(0,0)}
+
+/* ---------- saving ---------- */
+function persist(){if(!run)return;saved[run.id]=JSON.parse(JSON.stringify(run));renderSaved();try{localStorage.setItem(LS,JSON.stringify(saved))}catch(e){}
+  if(db&&userId){const d=saved[run.id];saveQ=saveQ.then(()=>db.collection('data/users/'+userId).doc(d.id).set(d)).catch(()=>{})}}
+function renderSaved(){const list=Object.values(saved).filter(x=>x&&x.id&&x.gold&&L(x.games).length).sort((a,b)=>b.updated-a.updated);
+  $('#saved').innerHTML=`<option value="">${list.length?'Past playtests ('+list.length+')':'Past playtests'}</option>`+list.map(x=>{const w=x.games.filter(g=>g.winner==='you').length,l=x.games.filter(g=>g.winner==='opponent').length;return`<option value="${esc(x.id)}" ${run&&run.id===x.id?'selected':''}>${esc(x.commander)} · ${w}–${l}</option>`}).join('')}
+function toast(t){const T=$('#toast');T.textContent=t;T.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>T.classList.remove('on'),2600)}
+
+/* ---------- events ---------- */
+$('#list').addEventListener('input',refreshParse);
+$('#file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;if(f.size>500000){$('#err').textContent='That file is too large to be a decklist.';return}$('#list').value=await f.text();refreshParse();e.target.value=''});
+$('#opts').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;pick[b.dataset.k]=b.dataset.v;renderOpts()});
+$('#go').addEventListener('click',start);
+$('#stop').addEventListener('click',()=>ctrl?.abort());
+$('#newBtn').addEventListener('click',()=>{if(busy)ctrl?.abort();run=null;$('#list').value='';refreshParse();$('#steps').innerHTML='';$('#err').textContent='';renderSaved();showSetup()});
+$('#saved').addEventListener('change',e=>{const v=e.target.value;if(v&&saved[v]&&!busy){run=JSON.parse(JSON.stringify(saved[v]));renderRes()}});
+document.addEventListener('click',async e=>{
+  if(e.target.id==='more'&&!busy){go(3,false)}
+  const rp=e.target.closest('.rp');if(rp){replay(+rp.dataset.i);return}
+  const sp=e.target.closest('.spd');if(sp){speed=sp.dataset.s;try{localStorage.setItem('proving.speed',speed)}catch(err){}spdBtns();return}
+  if(e.target.id==='pause'){V.paused=!V.paused;spdBtns();return}
+  if(e.target.id==='skip'){V.skip=true;V.paused=false;spdBtns();return}
+  if(e.target.id==='aStop'){ctrl?.abort();return}
+  if(e.target.id==='aBack'){replaying=false;hideArena();renderRes();return}
+  if(e.target.id==='edit'){$('#list').value=(run.commander.split(' + ').map(n=>'1 '+n).join('\n'))+'\n'+deckText(run);refreshParse();$('#cmdSel').value=run.commander;pick={...run.opts};renderOpts();$('#steps').innerHTML='';showSetup()}
+  if(e.target.id==='copy'){const t=L(run.coach?.upgrades).map(u=>`+ ${u.add}  /  - ${u.cut}  (${u.why})`).join('\n')||'No upgrades yet.';try{await navigator.clipboard.writeText(t);toast('Upgrade list copied.')}catch(err){toast('Couldn’t copy here. Try opening the page in its own tab.')}}
+});
+
+/* ---------- boot ---------- */
+renderOpts();
+try{const v=JSON.parse(localStorage.getItem(LS)||'{}');if(v&&typeof v==='object')saved=v}catch(e){}
+renderSaved();
+(async()=>{
+  try{sample=await claude.use('sample')}catch(e){sample=null}
+  try{db=await claude.use('db');const user=await claude.use('user');
+    if(db&&user){userId=await user.id();const snap=await db.collection('data/users/'+userId).get();
+      snap.docs.forEach(s=>{const v=s.data();if(v&&v.id&&(!saved[v.id]||(saved[v.id].updated||0)<(v.updated||0)))saved[v.id]=JSON.parse(JSON.stringify(v))});renderSaved()}}catch(e){}
+})();
+}
+</script>
+</body>
+</html>
