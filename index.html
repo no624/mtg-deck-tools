@@ -4,60 +4,1645 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MTG Deck Tools</title>
-<meta name="description" content="Build, analyze and playtest Magic: The Gathering Commander decks with AI, with real card images and live prices from Scryfall.">
 <script src="shared.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f0d16);--ink:light-dark(#1b1726,#eeebf5);--mute:light-dark(#625d70,#a39eb2);--line:light-dark(#e4e1ea,#2a2638);--soft:light-dark(#f5f3f9,#17141f);--mat:#2a1d4e;--W:#efe6c4;--U:#2b82c9;--B:#4a3f48;--R:#d2472c;--G:#2f8a4e}
+:root{color-scheme:light dark;--nbg:light-dark(#ffffff,#0f0d16);--nink:light-dark(#1b1726,#eeebf5);--nline:light-dark(#e4e1ea,#2a2638)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif}
-h1,h2,h3{font-family:Cinzel,Georgia,serif;line-height:1.05;margin:0;text-wrap:balance}
-.wrap{max-width:1040px;margin:0 auto;padding:0 max(4vw,16px)}
-header{background:var(--mat);color:#f2eefc}
-header .wrap{display:flex;align-items:center;gap:12px;padding-block:12px}
-header h1{font-size:22px;margin-right:auto}
-.pips{display:inline-flex;gap:4px}.pip{width:14px;height:14px;border-radius:50%;border:1.5px solid rgba(255,255,255,.4)}
-.hero{background:var(--mat);color:#f2eefc;padding:28px 0 44px}
-.hero h2{font-size:clamp(32px,5vw,52px);margin-bottom:10px}
-.hero p{max-width:60ch;color:#d6cdf0;margin:0}
-.apps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;margin-top:-26px}
-.app{display:block;text-decoration:none;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 8px 24px rgba(20,10,40,.12);border-top:6px solid var(--c)}
-.app h3{font-size:24px;margin-bottom:6px}
-.app p{margin:0 0 10px;color:var(--mute)}
-.app ul{margin:0;padding-left:18px;font-size:15px}
-.app span.go{display:inline-block;margin-top:12px;font-weight:700}
-.setup{padding:34px 0 50px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:24px}
-.setup h3{font-size:22px;margin-bottom:10px}
-.setup ol,.setup ul{padding-left:20px;margin:0}.setup li{margin-bottom:6px}
-.status{border-radius:14px;padding:14px 16px;background:var(--soft);border:1px solid var(--line);margin-bottom:12px}
-.btn{min-height:48px;border-radius:12px;border:0;background:var(--mat);color:#fff;padding:0 18px;font:inherit;font-weight:700;cursor:pointer}
-a{color:inherit}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--nbg);color:var(--nink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif;overflow:hidden}
+.gnav{flex:none;background:#120e1c;color:#f2eefc;border-bottom:1px solid #2a2638}
+.gnav .wrap{display:flex;align-items:center;gap:10px;padding:8px max(2vw,10px);max-width:none}
+.gb{display:flex;align-items:center;gap:8px;margin-right:auto;font:700 18px/1 Cinzel,Georgia,serif;white-space:nowrap}
+.gb .gp{display:inline-flex;gap:3px}.gb .gp i{width:11px;height:11px;border-radius:50%;display:block}
+.gt{display:flex;gap:6px}
+.gt button{min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:transparent;color:#d9d2ec;padding:0 16px;font:inherit;font-weight:700;cursor:pointer}
+.gt button[aria-current=page]{background:var(--c);border-color:var(--c);color:#fff}
+.gt button:focus-visible{outline:3px solid #d9a93b;outline-offset:2px}
+.app{flex:1;min-height:0;overflow-y:auto;overflow-x:clip;display:block}
+.app:not(.on){display:none!important}
+#app-forge.on{display:flex!important;flex-direction:column;overflow:hidden}
+#app-proving #arena{min-height:100%}
+@media(max-width:640px){.gb span.gn{display:none}.gt{flex:1}.gt button{flex:1;padding:0 6px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<style>#app-forge{color-scheme:light dark;--bg:light-dark(#ffffff,#0f0d16);--ink:light-dark(#1b1726,#eeebf5);--mute:light-dark(#625d70,#a39eb2);--line:light-dark(#e4e1ea,#2a2638);--mat:light-dark(#2a1d4e,#1a1430);--mat2:light-dark(#3a2a68,#251d42);--matink:#f2eefc;--soft:light-dark(#f5f3f9,#17141f);--acc:#d8a83a;--W:#efe6c4;--U:#2b82c9;--B:#4a3f48;--R:#d2472c;--G:#2f8a4e;--C:#a7a2ad}
+:root[data-theme=light] #app-forge{color-scheme:light}
+:root[data-theme=dark] #app-forge{color-scheme:dark}
+#app-forge *{box-sizing:border-box;min-width:0}
+#app-forge,#app-forge{height:100%}
+#app-forge{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+#app-forge h1,#app-forge h2,#app-forge h3{font-family:Cinzel,Georgia,serif;line-height:1.05;margin:0;text-wrap:balance}
+#app-forge button,#app-forge select,#app-forge textarea,#app-forge input{font:inherit;color:inherit}
+#app-forge button{cursor:pointer}
+#app-forge :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){#app-forge *,#app-forge *::before,#app-forge *::after{animation:none!important;transition:none!important}}
+#app-forge .top{background:var(--mat);color:var(--matink);padding:12px max(3vw,14px);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#app-forge .brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+#app-forge .brand h1{font-size:24px;letter-spacing:.02em}
+#app-forge .pips{display:flex;gap:4px}
+#app-forge .pip{width:14px;height:14px;border-radius:50%;display:inline-block;border:1.5px solid rgba(255,255,255,.35)}
+#app-forge .pip.W{background:var(--W)}
+#app-forge .pip.U{background:var(--U)}
+#app-forge .pip.B{background:var(--B)}
+#app-forge .pip.R{background:var(--R)}
+#app-forge .pip.G{background:var(--G)}
+#app-forge .pip.C{background:var(--C)}
+#app-forge .top select,#app-forge .top .tb{min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:var(--mat2);color:var(--matink);padding:0 12px}
+#app-forge .top select{max-width:240px}
+#app-forge .tabs{display:none;background:var(--mat);padding:0 max(3vw,14px) 10px;gap:8px}
+#app-forge .tabs button{flex:1;min-height:44px;border-radius:10px;border:0;background:var(--mat2);color:var(--matink);font-weight:600}
+#app-forge .tabs button[aria-selected=true]{background:var(--matink);color:var(--mat)}
+#app-forge .main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,min(560px,48vw));min-height:0}
+#app-forge .chat{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+#app-forge .log{flex:1;overflow-y:auto;padding:20px max(3vw,14px);display:flex;flex-direction:column;gap:14px}
+#app-forge .msg{max-width:68ch;padding:12px 16px;border-radius:16px;white-space:normal;overflow-wrap:anywhere}
+#app-forge .msg.user{align-self:flex-end;background:var(--mat);color:var(--matink);border-bottom-right-radius:4px}
+#app-forge .msg.ai{align-self:flex-start;background:var(--soft);border:1px solid var(--line);border-bottom-left-radius:4px}
+#app-forge .msg p{margin:0 0 8px}
+#app-forge .msg p:last-child{margin:0}
+#app-forge .msg ul{margin:4px 0 8px;padding-left:20px}
+#app-forge .msg.err{border-color:var(--R)}
+#app-forge .who{font-size:13px;color:var(--mute);margin-bottom:2px;font-weight:600}
+#app-forge .thinking{display:flex;gap:10px;align-items:center;color:var(--mute)}
+#app-forge .thinking .pips i{animation:bob 1.2s infinite ease-in-out}
+#app-forge .thinking .pips i:nth-child(2){animation-delay:.15s}
+#app-forge .thinking .pips i:nth-child(3){animation-delay:.3s}
+#app-forge .thinking .pips i:nth-child(4){animation-delay:.45s}
+#app-forge .thinking .pips i:nth-child(5){animation-delay:.6s}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+#app-forge .chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 max(3vw,14px) 10px}
+#app-forge .chip{min-height:40px;border-radius:20px;border:1px solid var(--line);background:var(--bg);padding:6px 14px;text-align:left}
+#app-forge .chip:hover{border-color:var(--mat2)}
+#app-forge .compose{display:flex;gap:10px;padding:12px max(3vw,14px) 16px;border-top:1px solid var(--line);align-items:flex-end}
+#app-forge .compose textarea{flex:1;min-height:52px;max-height:180px;resize:none;border-radius:14px;border:1px solid var(--line);background:var(--soft);padding:13px 14px;font-size:16px}
+#app-forge .send{min-height:52px;min-width:84px;border-radius:14px;border:0;background:var(--mat);color:var(--matink);font-weight:700}
+:root[data-theme=dark] #app-forge .send,:root:not([data-theme=light]) #app-forge .send{background:light-dark(var(--mat),#4b3a85)}
+#app-forge .send:disabled{opacity:.5;cursor:default}
+#app-forge .start h2{font-size:clamp(28px,4vw,40px);margin-bottom:8px}
+#app-forge .start{max-width:70ch}
+#app-forge .start p{color:var(--mute);margin:0 0 16px}
+#app-forge .grp{margin:0 0 14px}
+#app-forge .grp b{display:block;font-size:14px;margin-bottom:6px}
+#app-forge .chip[aria-pressed=true]{background:var(--mat);color:var(--matink);border-color:var(--mat)}
+#app-forge .deck{overflow-y:auto;background:var(--soft);padding:20px max(2.4vw,14px) 28px}
+#app-forge .dhead h2{font-size:26px;margin:4px 0 6px}
+#app-forge .meta{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--mute);font-size:14px;align-items:center}
+#app-forge .count{font-weight:700;color:var(--ink)}
+#app-forge .count.bad{color:var(--R)}
+#app-forge .strat{margin:10px 0 0;font-size:15px}
+#app-forge .curve{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;align-items:end;height:120px;margin:18px 0 4px;padding:0 2px}
+#app-forge .bar{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:13px;color:var(--mute)}
+#app-forge .bar span.f{width:100%;background:var(--mat2);border-radius:6px 6px 2px 2px;min-height:2px;transition:height .4s}
+:root:not([data-theme=light]) #app-forge .bar span.f{background:light-dark(var(--mat2),#6a56b0)}
+#app-forge .bar em{font-style:normal;font-weight:700;color:var(--ink)}
+#app-forge .axis{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;font-size:13px;color:var(--mute);text-align:center;margin-bottom:4px}
+#app-forge .types{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+#app-forge .types span{font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:2px 10px}
+#app-forge .acts{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 6px}
+#app-forge .acts button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 14px;font-weight:600}
+#app-forge .sec h3{font-family:"Source Sans 3",sans-serif;font-size:15px;font-weight:700;margin:18px 0 4px;display:flex;justify-content:space-between;border-bottom:2px solid var(--line);padding-bottom:4px}
+#app-forge .row{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line);font-size:15px}
+#app-forge .row .q{color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}
+#app-forge .row a{color:var(--ink);text-decoration:none;font-weight:600}
+#app-forge .row a:hover{text-decoration:underline}
+#app-forge .row .role{display:block;font-size:13px;color:var(--mute);font-weight:400}
+#app-forge .row .btns{display:flex;gap:4px}
+#app-forge .row .btns button{min-height:34px;min-width:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:13px;padding:0 8px}
+#app-forge .row.locked a::after{content:" · kept";color:var(--acc);font-weight:700;font-size:13px}
+#app-forge .row .btns button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1b1726}
+#app-forge .empty{text-align:center;color:var(--mute);padding:20px 10px}
+#app-forge .empty svg{width:min(260px,80%);height:auto;margin:0 auto 10px;display:block}
+#app-forge .note{font-size:13px;color:var(--mute);margin-top:16px}
+#app-forge .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+#app-forge .acts .seg button{border:0;border-radius:0;min-width:64px}
+#app-forge .acts .seg button[aria-pressed=true]{background:var(--mat);color:var(--matink)}
+#app-forge .real{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:14px;margin:4px 0 2px}
+#app-forge .real a,#app-forge .ri{color:var(--ink);font-weight:600}
+#app-forge .ri{font-family:"Source Sans 3",sans-serif;font-size:13px;font-weight:600;margin-left:8px;color:var(--mute)}
+#app-forge .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:10px}
+#app-forge .mc{position:relative;display:flex;flex-direction:column;gap:6px}
+#app-forge .f-W{--fc:#cfc39a;--fl:#f8f3df}
+#app-forge .f-U{--fc:#2b6fb0;--fl:#d4e6f6}
+#app-forge .f-B{--fc:#3d3540;--fl:#dcd5dc}
+#app-forge .f-R{--fc:#c2412a;--fl:#f7d6cb}
+#app-forge .f-G{--fc:#2f7a47;--fl:#d3e9d7}
+#app-forge .f-M{--fc:#c79b32;--fl:#f5e7bd}
+#app-forge .f-A{--fc:#8e959c;--fl:#e6e9eb}
+#app-forge .f-L{--fc:#8a6d4b;--fl:#ede3d4}
+#app-forge .mb{position:relative;aspect-ratio:63/88;display:flex;flex-direction:column;gap:4px;padding:7px;border-radius:10px;background:#141118;color:#1b1726;text-decoration:none;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform .15s}
+#app-forge .mb:hover{transform:translateY(-3px)}
+#app-forge .mbl{display:block;text-decoration:none}
+#app-forge .mb.has{padding:0;background:none;border-radius:4.75%/3.5%}
+#app-forge .mb.has img{width:100%;height:100%;object-fit:cover}
+#app-forge .lp{font-weight:700;color:var(--ink)}
+#app-forge #sfWarn:empty{display:none}
+#app-forge #sfWarn{color:var(--R);font-weight:600}
+#app-forge .mb>span{background:var(--fl);border:2px solid var(--fc);border-radius:5px;padding:2px 6px}
+#app-forge .mt{display:flex;justify-content:space-between;gap:4px;align-items:center}
+#app-forge .mt b{font-family:Cinzel,Georgia,serif;font-size:13px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app-forge .cost{display:flex;gap:1px;flex:none}
+#app-forge .ms{width:14px;height:14px;border-radius:50%;display:inline-grid;place-items:center;font:700 10px/1 "Source Sans 3",sans-serif;font-style:normal;border:1px solid rgba(0,0,0,.35);background:var(--C);color:#1b1726}
+#app-forge .sW{background:var(--W)}
+#app-forge .sU{background:var(--U)}
+#app-forge .sB{background:var(--B)}
+#app-forge .sR{background:var(--R)}
+#app-forge .sG{background:var(--G)}
+#app-forge .sC{background:var(--C)}
+#app-forge .sN{background:#cfcac4}
+#app-forge .ma{flex:1;min-height:40px;display:grid;place-items:center;background:radial-gradient(circle at 30% 25%,var(--fl),var(--fc))!important;text-align:center}
+#app-forge .ma span{font:italic 600 13px/1.2 "Source Sans 3",sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+#app-forge .ml{font-size:13px;font-weight:700;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app-forge .mx{font-size:13px;line-height:1.25;min-height:3.9em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#app-forge .mx:empty{display:none}
+#app-forge .mp{position:absolute;right:6px;bottom:4px;font-weight:700;font-size:13px;padding:1px 7px!important}
+#app-forge .mq{position:absolute;top:-6px;left:-6px;background:var(--acc);color:#1b1726;font-weight:700;font-size:13px;border-radius:12px;padding:1px 8px}
+#app-forge .mc.locked .mb{outline:3px solid var(--acc);outline-offset:1px}
+#app-forge .mbt{display:flex;gap:6px}
+#app-forge .mbt button{flex:1;min-height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:13px;font-weight:600}
+#app-forge .mbt button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1b1726}
+#app-forge .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+#app-forge .toast.on{opacity:1}
+@media(max-width:900px){#app-forge .main{grid-template-columns:minmax(0,1fr)}
+#app-forge .tabs{display:flex}
+#app-forge .chat{border:0}
+#app-forge .main[data-tab=chat] .deck{display:none}
+#app-forge .main[data-tab=deck] .chat{display:none}
+#app-forge .top select{max-width:150px}}
+
+</style>
+<style>#app-scope{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1414);--ink:light-dark(#142020,#e8f0ef);--mute:light-dark(#5a6968,#9db0ae);--line:light-dark(#dfe6e5,#223332);--soft:light-dark(#f3f7f6,#121e1e);--sea:light-dark(#0f4c48,#0f3a37);--sea2:light-dark(#18625d,#174d49);--seaink:#eef8f6;--gold:#d9a93b;--bad:light-dark(#b8321f,#f07a62);--ok:light-dark(#257a45,#6cc98c);--W:#efe6c4;--U:#2b82c9;--B:#4a3f48;--R:#d2472c;--G:#2f8a4e;--C:#a7a2ad}
+:root[data-theme=light] #app-scope{color-scheme:light}
+:root[data-theme=dark] #app-scope{color-scheme:dark}
+#app-scope *{box-sizing:border-box;min-width:0}
+#app-scope{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+#app-scope h1,#app-scope h2,#app-scope h3{font-family:Cinzel,Georgia,serif;line-height:1.05;margin:0;text-wrap:balance}
+#app-scope button,#app-scope select,#app-scope textarea,#app-scope input{font:inherit;color:inherit}
+#app-scope button{cursor:pointer}
+#app-scope :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#app-scope .wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,16px)}
+#app-scope a{color:inherit}
+@media (prefers-reduced-motion:reduce){#app-scope *,#app-scope *::before,#app-scope *::after{animation:none!important;transition:none!important}}
+#app-scope .top{background:var(--sea);color:var(--seaink)}
+#app-scope .top .wrap{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-block:12px}
+#app-scope .brand{display:flex;gap:10px;align-items:center;margin-right:auto}
+#app-scope .brand h1{font-size:24px}
+#app-scope .pips{display:inline-flex;gap:4px;vertical-align:middle}
+#app-scope .pip{width:14px;height:14px;border-radius:50%;display:inline-block;border:1.5px solid rgba(255,255,255,.4)}
+#app-scope .pip.W{background:var(--W)}
+#app-scope .pip.U{background:var(--U)}
+#app-scope .pip.B{background:var(--B)}
+#app-scope .pip.R{background:var(--R)}
+#app-scope .pip.G{background:var(--G)}
+#app-scope .pip.C{background:var(--C)}
+#app-scope .top select,#app-scope .top button{min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:var(--sea2);color:var(--seaink);padding:0 12px;max-width:260px}
+#app-scope .inp{padding:28px 0 36px}
+#app-scope .inp h2{font-size:clamp(30px,4.4vw,46px);margin-bottom:8px}
+#app-scope .inp p.lead{color:var(--mute);margin:0 0 18px;max-width:64ch}
+#app-scope .inp textarea{width:100%;min-height:300px;border-radius:14px;border:1px solid var(--line);background:var(--soft);padding:14px 16px;font:15px/1.5 ui-monospace,Menlo,monospace;resize:vertical}
+#app-scope .row2{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+#app-scope .btn{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 18px;font-weight:700}
+#app-scope .btn.primary{background:var(--sea);color:var(--seaink);border-color:var(--sea);min-width:160px}
+#app-scope .btn:disabled{opacity:.5;cursor:default}
+#app-scope .file{position:relative;overflow:hidden}
+#app-scope .file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+#app-scope .cmd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#app-scope .cmd select{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;max-width:100%}
+#app-scope .hint{font-size:14px;color:var(--mute);margin-top:10px}
+#app-scope .prog{display:none;align-items:center;gap:12px;margin-top:16px;color:var(--mute)}
+#app-scope .prog.on{display:flex}
+#app-scope .prog .pips i{animation:bob 1.2s infinite ease-in-out}
+#app-scope .prog .pips i:nth-child(2){animation-delay:.15s}
+#app-scope .prog .pips i:nth-child(3){animation-delay:.3s}
+#app-scope .prog .pips i:nth-child(4){animation-delay:.45s}
+#app-scope .prog .pips i:nth-child(5){animation-delay:.6s}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+#app-scope .err{color:var(--bad);font-weight:600;margin-top:12px}
+#app-scope #report{display:none}
+#app-scope #report.on{display:block}
+#app-scope .verdict{background:var(--sea);color:var(--seaink)}
+#app-scope .verdict .wrap{padding-block:30px 34px}
+#app-scope .vname{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
+#app-scope .vname h2{font-size:clamp(30px,4.6vw,48px)}
+#app-scope .vsub{color:#bfd9d5;margin:6px 0 22px}
+#app-scope .figs{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr);gap:16px}
+#app-scope .fig{background:rgba(255,255,255,.07);border-radius:14px;padding:16px 18px}
+#app-scope .fig small{display:block;color:#bfd9d5;font-size:14px;font-weight:600}
+#app-scope .fig .big{font:700 clamp(40px,6vw,64px)/1 Cinzel,Georgia,serif;margin:6px 0}
+#app-scope .fig .big span{font-size:.42em}
+#app-scope .scale{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:10px}
+#app-scope .scale div{border-radius:6px;padding:6px 4px;text-align:center;font-size:13px;background:rgba(255,255,255,.1);color:#cfe3e0;line-height:1.2}
+#app-scope .scale div b{display:block;font-size:16px}
+#app-scope .scale div.on{background:var(--gold);color:#142020;font-weight:700}
+#app-scope .meter{height:10px;border-radius:5px;background:rgba(255,255,255,.15);overflow:hidden;margin-top:8px}
+#app-scope .meter i{display:block;height:100%;background:var(--gold)}
+#app-scope .fig .note{font-size:13px;color:#bfd9d5}
+@media(max-width:760px){#app-scope .figs{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#app-scope .figs .fig:first-child{grid-column:1/-1}}
+#app-scope .toc{display:flex;gap:6px 16px;overflow-x:auto;padding-block:12px;border-bottom:1px solid var(--line);font-size:15px;font-weight:600}
+#app-scope .toc a{flex:none;text-decoration:none;color:var(--mute)}
+#app-scope .toc a:hover{color:var(--ink)}
+@media(min-width:900px){#app-scope .tocw{position:sticky;top:0;background:var(--bg);z-index:2}}
+#app-scope .sec{padding:30px 0 8px;border-bottom:1px solid var(--line)}
+#app-scope .sec h3{font-size:clamp(22px,2.6vw,28px);margin-bottom:12px}
+#app-scope .sec p{max-width:72ch;margin:0 0 12px}
+#app-scope .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-bottom:16px}
+#app-scope .card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--soft)}
+#app-scope .card h4{margin:0 0 6px;font-size:17px}
+#app-scope .card p{margin:0 0 6px;font-size:15px}
+#app-scope .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+#app-scope .chip{font-size:14px;border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:2px 10px;text-decoration:none}
+#app-scope .cc{display:inline-flex;align-items:center;gap:6px}
+#app-scope .cc .cimg{width:24px;height:24px;border-radius:50%;overflow:hidden;flex:none;margin-left:-6px}
+#app-scope .cc .cimg:not(.has){display:none}
+#app-scope .cc .cimg img{width:100%;height:100%;object-fit:cover;border-radius:0}
+#app-scope .cpics{display:flex;gap:8px;margin:4px 0 10px}
+#app-scope .cpics a{flex:1;max-width:150px}
+#app-scope .cpics .cimg:not(.has){display:none}
+#app-scope .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-bottom:10px}
+#app-scope .gi{position:relative;display:block;text-decoration:none;font-size:13px;font-weight:600}
+#app-scope .gi .cimg:not(.has){aspect-ratio:488/680;border:1px solid var(--line);border-radius:8px;display:grid;place-items:center;padding:8px;text-align:center;background:var(--soft)}
+#app-scope .gi b,#app-scope .gi i{position:absolute;top:6px;font-style:normal;font-size:13px;font-weight:700;border-radius:10px;padding:0 7px}
+#app-scope .gi b{left:6px;background:var(--gold);color:#142020}
+#app-scope .gi i{right:6px;background:var(--sea);color:#fff}
+#app-scope .chip.gc{border-color:var(--gold);background:light-dark(#fbf1d8,#2e2512);font-weight:600}
+#app-scope .tag{display:inline-block;font-size:13px;font-weight:700;border-radius:6px;padding:1px 8px;margin-right:6px;background:var(--sea);color:var(--seaink)}
+#app-scope .tag.warn{background:var(--bad);color:#fff}
+#app-scope .tag.gold{background:var(--gold);color:#142020}
+#app-scope ul.reasons{margin:0 0 14px;padding-left:20px;max-width:76ch}
+#app-scope ul.reasons li{margin-bottom:4px}
+#app-scope .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin-bottom:16px}
+#app-scope .steps .card b{display:block;font-family:Cinzel,Georgia,serif;margin-bottom:4px}
+#app-scope .bars{display:grid;gap:8px;max-width:760px;margin-bottom:16px}
+#app-scope .br{display:grid;grid-template-columns:7.5em minmax(0,1fr) 7em;gap:10px;align-items:center;font-size:15px}
+#app-scope .br .t{height:14px;border-radius:7px;background:var(--soft);border:1px solid var(--line);position:relative;overflow:hidden}
+#app-scope .br .t i{position:absolute;inset:0 auto 0 0;background:var(--sea2);border-radius:7px}
+#app-scope .br .t s{position:absolute;top:0;bottom:0;background:light-dark(rgba(217,169,59,.35),rgba(217,169,59,.3))}
+#app-scope .br .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#app-scope .br .n.lo{color:var(--bad);font-weight:700}
+#app-scope .curve{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;align-items:end;height:140px;max-width:560px}
+#app-scope .curve div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:13px}
+#app-scope .curve span{width:100%;background:var(--sea2);border-radius:6px 6px 2px 2px;min-height:2px}
+#app-scope .axis{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;max-width:560px;font-size:13px;color:var(--mute);text-align:center;margin:4px 0 16px}
+#app-scope table{border-collapse:collapse;width:100%;font-size:15px}
+#app-scope th,#app-scope td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+#app-scope th{font-size:14px;color:var(--mute);white-space:nowrap}
+#app-scope th button{all:unset;cursor:pointer}
+#app-scope th button:focus-visible{outline:3px solid var(--gold)}
+#app-scope td.num,#app-scope th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#app-scope .scroll{overflow-x:auto}
+#app-scope .qa{display:flex;gap:10px;margin:8px 0 14px}
+#app-scope .qa input{flex:1;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--soft);padding:0 14px;font-size:16px}
+#app-scope .ans{border-left:4px solid var(--sea2);padding:4px 0 4px 14px;margin:0 0 14px;max-width:76ch}
+#app-scope .ans b{display:block;margin-bottom:4px}
+#app-scope .ans p{margin:0 0 6px}
+#app-scope .foot{font-size:14px;color:var(--mute);padding:24px 0 40px}
+#app-scope .acts{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0}
+#app-scope .acts .btn{min-height:44px;background:transparent;color:var(--seaink);border-color:rgba(255,255,255,.35)}
+#app-scope .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+#app-scope .toast.on{opacity:1}
+@media(max-width:600px){#app-scope table{font-size:13px}
+#app-scope .stack thead{display:none}
+#app-scope .stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
+#app-scope .stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}
+#app-scope .stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute)}
+#app-scope .stack td:empty{display:none}
+#app-scope .br{grid-template-columns:6em minmax(0,1fr) 5.5em}}
+
+</style>
+<style>#app-proving{color-scheme:light dark;--bg:light-dark(#ffffff,#140c0e);--ink:light-dark(#1e1416,#f3eaeb);--mute:light-dark(#6b5a5d,#b5a2a5);--line:light-dark(#ecdfe1,#35242a);--soft:light-dark(#f8f3f4,#1d1316);--red:light-dark(#6e1423,#4a0f1a);--red2:light-dark(#8a1d30,#631627);--redink:#fbeff1;--gold:#d9a93b;--win:light-dark(#257a45,#6cc98c);--loss:light-dark(#b8321f,#f07a62);--opp:light-dark(#7a6a6d,#a89598);--W:#efe6c4;--U:#2b82c9;--B:#4a3f48;--R:#d2472c;--G:#2f8a4e;--C:#a7a2ad}
+:root[data-theme=light] #app-proving{color-scheme:light}
+:root[data-theme=dark] #app-proving{color-scheme:dark}
+#app-proving *{box-sizing:border-box;min-width:0}
+#app-proving{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+#app-proving h1,#app-proving h2,#app-proving h3,#app-proving h4{font-family:Cinzel,Georgia,serif;line-height:1.1;margin:0;text-wrap:balance}
+#app-proving button,#app-proving select,#app-proving textarea,#app-proving input{font:inherit;color:inherit}
+#app-proving button{cursor:pointer}
+#app-proving :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#app-proving .wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,16px)}
+#app-proving a{color:inherit}
+@media (prefers-reduced-motion:reduce){#app-proving *,#app-proving *::before,#app-proving *::after{animation:none!important;transition:none!important}}
+#app-proving .top{background:var(--red);color:var(--redink)}
+#app-proving .top .wrap{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-block:12px}
+#app-proving .brand{display:flex;gap:10px;align-items:center;margin-right:auto}
+#app-proving .brand h1{font-size:24px}
+#app-proving .pips{display:inline-flex;gap:4px;vertical-align:middle}
+#app-proving .pip{width:14px;height:14px;border-radius:50%;display:inline-block;border:1.5px solid rgba(255,255,255,.4)}
+#app-proving .pip.W{background:var(--W)}
+#app-proving .pip.U{background:var(--U)}
+#app-proving .pip.B{background:var(--B)}
+#app-proving .pip.R{background:var(--R)}
+#app-proving .pip.G{background:var(--G)}
+#app-proving .top select,#app-proving .top button{min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:var(--red2);color:var(--redink);padding:0 12px;max-width:260px}
+#app-proving .setup{padding:28px 0 40px}
+#app-proving .setup h2{font-size:clamp(30px,4.4vw,46px);margin-bottom:8px}
+#app-proving .lead{color:var(--mute);margin:0 0 18px;max-width:66ch}
+#app-proving .setup textarea{width:100%;min-height:240px;border-radius:14px;border:1px solid var(--line);background:var(--soft);padding:14px 16px;font:15px/1.5 ui-monospace,Menlo,monospace;resize:vertical}
+#app-proving .row2{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+#app-proving .btn{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 18px;font-weight:700}
+#app-proving .btn.primary{background:var(--red);color:var(--redink);border-color:var(--red);min-width:180px}
+#app-proving .btn:disabled{opacity:.5;cursor:default}
+#app-proving .file{position:relative;overflow:hidden;display:inline-grid;place-items:center}
+#app-proving .file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+#app-proving .setup select{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;max-width:100%}
+#app-proving .hint{font-size:14px;color:var(--mute);margin:8px 0 0}
+#app-proving .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;margin:22px 0}
+#app-proving .grp b{display:block;font-size:15px;margin-bottom:6px}
+#app-proving .chips{display:flex;flex-wrap:wrap;gap:8px}
+#app-proving .chip{min-height:44px;border-radius:22px;border:1px solid var(--line);background:var(--bg);padding:6px 14px}
+#app-proving .chip[aria-pressed=true]{background:var(--red);color:var(--redink);border-color:var(--red)}
+#app-proving .err{color:var(--loss);font-weight:600;margin-top:12px}
+#app-proving .steps{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:8px;max-width:560px}
+#app-proving .steps li{display:flex;gap:10px;align-items:center;color:var(--mute)}
+#app-proving .steps li::before{content:"";width:14px;height:14px;border-radius:50%;border:2px solid var(--line);flex:none}
+#app-proving .steps li.now{color:var(--ink);font-weight:600}
+#app-proving .steps li.now::before{border-color:var(--gold);border-top-color:transparent;animation:spin .8s linear infinite}
+#app-proving .steps li.done{color:var(--ink)}
+#app-proving .steps li.done::before{background:var(--gold);border-color:var(--gold)}
+@keyframes spin{to{transform:rotate(360deg)}}
+#app-proving #res{display:none}
+#app-proving #res.on{display:block}
+#app-proving .band{background:var(--red);color:var(--redink)}
+#app-proving .band .wrap{padding-block:28px 32px}
+#app-proving .band h2{font-size:clamp(28px,4.4vw,46px)}
+#app-proving .sub{color:#f0cfd5;margin:6px 0 20px}
+#app-proving .figs{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:14px}
+#app-proving .fig{background:rgba(255,255,255,.08);border-radius:14px;padding:16px 18px}
+#app-proving .fig small{display:block;color:#f0cfd5;font-size:14px;font-weight:600}
+#app-proving .fig .big{font:700 clamp(36px,5.4vw,58px)/1 Cinzel,Georgia,serif;margin:6px 0}
+#app-proving .fig .big span{font-size:.45em}
+#app-proving .fig .note{font-size:13px;color:#f0cfd5}
+#app-proving .pen{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+#app-proving .pen i{width:30px;height:38px;clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%);display:grid;place-items:start center;padding-top:5px;font:700 13px/1 "Source Sans 3",sans-serif;font-style:normal}
+#app-proving .pen .w{background:var(--gold);color:#1e1416}
+#app-proving .pen .l{background:rgba(255,255,255,.22);color:#fff}
+#app-proving .pen .d{background:rgba(255,255,255,.1);color:#fff;outline:1px dashed rgba(255,255,255,.4)}
+@media(max-width:800px){#app-proving .figs{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#app-proving .figs .fig:first-child{grid-column:1/-1}}
+#app-proving .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+#app-proving .acts .btn{min-height:44px;background:transparent;color:var(--redink);border-color:rgba(255,255,255,.35)}
+#app-proving .toc{display:flex;gap:6px 16px;overflow-x:auto;padding-block:12px;border-bottom:1px solid var(--line);font-size:15px;font-weight:600}
+#app-proving .toc a{flex:none;text-decoration:none;color:var(--mute)}
+@media(min-width:900px){#app-proving .tocw{position:sticky;top:0;background:var(--bg);z-index:2}}
+#app-proving .sec{padding:30px 0 10px;border-bottom:1px solid var(--line)}
+#app-proving .sec h3{font-size:clamp(22px,2.6vw,28px);margin-bottom:12px}
+#app-proving .sec p{max-width:72ch;margin:0 0 12px}
+#app-proving .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-bottom:16px}
+#app-proving .card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--soft)}
+#app-proving .card h4{font-size:18px;margin-bottom:6px}
+#app-proving .card p{font-size:15px;margin:0 0 6px}
+#app-proving ul.li{margin:0 0 12px;padding-left:20px;max-width:76ch}
+#app-proving ul.li li{margin-bottom:4px}
+#app-proving .tag{display:inline-block;font-size:13px;font-weight:700;border-radius:6px;padding:1px 8px;margin-right:6px;background:var(--red);color:var(--redink)}
+#app-proving .tag.w{background:var(--gold);color:#1e1416}
+#app-proving .tag.l{background:var(--loss);color:#fff}
+#app-proving .tag.n{background:var(--opp);color:#fff}
+#app-proving table{border-collapse:collapse;width:100%;font-size:15px}
+#app-proving th,#app-proving td{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+#app-proving th{font-size:14px;color:var(--mute)}
+#app-proving td.num,#app-proving th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#app-proving .scroll{overflow-x:auto}
+#app-proving .game{border:1px solid var(--line);border-radius:14px;margin-bottom:14px;background:var(--soft);overflow:hidden}
+#app-proving .ghead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,260px);gap:14px;padding:14px 16px;align-items:center}
+#app-proving .ghead h4{font-size:19px;margin-bottom:4px}
+#app-proving .ghead p{margin:0;font-size:15px;color:var(--mute)}
+#app-proving .life{position:relative;height:84px}
+#app-proving .life svg{position:absolute;inset:0;width:100%;height:100%}
+#app-proving .leg{font-size:13px;color:var(--mute);display:flex;gap:12px;margin-top:2px}
+#app-proving .leg i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:4px}
+#app-proving .game details{border-top:1px solid var(--line)}
+#app-proving .game summary{padding:12px 16px;cursor:pointer;font-weight:600;min-height:44px}
+#app-proving .log{padding:0 16px 14px}
+#app-proving .log table td:first-child{width:3em;font-weight:700}
+#app-proving .gnotes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;padding:0 16px 14px;font-size:15px}
+#app-proving .gnotes b{display:block;font-size:14px;color:var(--mute)}
+@media(max-width:640px){#app-proving .ghead{grid-template-columns:minmax(0,1fr)}}
+#app-proving .bars{display:grid;gap:8px;max-width:760px;margin-bottom:14px}
+#app-proving .br{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:15px}
+#app-proving .br .t{height:14px;border-radius:7px;background:var(--soft);border:1px solid var(--line);overflow:hidden}
+#app-proving .br .t i{display:block;height:100%;background:var(--red2);border-radius:7px}
+#app-proving .br .n{text-align:right;font-variant-numeric:tabular-nums}
+#app-proving .chipz{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+#app-proving .cz{font-size:14px;border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:2px 10px;text-decoration:none}
+#app-proving .cz b{color:var(--mute);font-weight:700;margin-left:4px}
+#app-proving .foot{font-size:14px;color:var(--mute);padding:22px 0 40px}
+#app-proving .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+#app-proving .toast.on{opacity:1}
+@media(max-width:600px){#app-proving table{font-size:14px}
+#app-proving .stack thead{display:none}
+#app-proving .stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
+#app-proving .stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}
+#app-proving .stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mute)}
+#app-proving .stack td:empty{display:none}
+#app-proving .log table td:first-child{width:auto}}
+#app-proving #arena{display:none;background:light-dark(#2a0b12,#12060a);color:#fbeff1;min-height:calc(100vh - 68px)}
+#app-proving #arena.on{display:block}
+#app-proving #arena .wrap{padding-block:18px 30px;display:grid;gap:14px}
+#app-proving .ahead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+#app-proving .ahead h2{font-size:clamp(22px,3vw,30px)}
+#app-proving .ahead p{margin:2px 0 0;color:#e2bcc4;font-size:15px}
+#app-proving .ctrl{display:flex;flex-wrap:wrap;gap:6px}
+#app-proving .ctrl button{min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.06);color:#fbeff1;padding:0 12px;font-weight:600}
+#app-proving .ctrl button[aria-pressed=true]{background:#fbeff1;color:#2a0b12}
+#app-proving .zone{border-radius:16px;background:rgba(255,255,255,.06);padding:14px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;transition:box-shadow .3s}
+#app-proving .zone.act{box-shadow:0 0 0 2px var(--gold)}
+#app-proving .opps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+#app-proving .lb{min-width:92px;text-align:center}
+#app-proving .lb small{display:block;font-size:13px;color:#e2bcc4;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app-proving .lb b{display:block;font:700 46px/1 Cinzel,Georgia,serif;transition:color .3s}
+#app-proving .lb b.hit{color:#ff8c78}
+#app-proving .lb b.heal{color:#8fe3a8}
+#app-proving .bd{display:flex;flex-wrap:wrap;gap:8px;min-height:52px;align-content:flex-start}
+#app-proving .bd:empty::before{content:"Nothing on the battlefield yet";color:#c99aa3;font-size:14px;align-self:center}
+#app-proving .tl{width:118px;min-height:50px;border-radius:8px;background:#f8f3df;color:#1e1416;border:2px solid #0d0507;padding:4px 7px;font:600 13px/1.15 "Source Sans 3",sans-serif;box-shadow:0 2px 4px rgba(0,0,0,.4);display:flex;align-items:center}
+#app-proving .tl.op{background:#e9e1e3}
+#app-proving .tl.new{animation:pop .5s ease-out;outline:2px solid var(--gold)}
+@keyframes pop{from{transform:translateY(-10px) scale(.85);opacity:0}to{transform:none;opacity:1}}
+#app-proving .cap{text-align:center;padding:6px 4px;min-height:96px;display:grid;place-items:center}
+#app-proving .cap .who{font-size:14px;font-weight:700;color:var(--gold);letter-spacing:.02em}
+#app-proving .cap .what{font-size:clamp(18px,2.4vw,22px);line-height:1.35;max-width:62ch;margin:4px auto 0}
+#app-proving .cap .drew{font-size:14px;color:#e2bcc4;margin-top:4px}
+#app-proving .cap .dots i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gold);margin:0 3px;animation:bob 1.1s infinite}
+#app-proving .cap .dots i:nth-child(2){animation-delay:.15s}
+#app-proving .cap .dots i:nth-child(3){animation-delay:.3s}
+@keyframes bob{0%,100%{transform:none}50%{transform:translateY(-5px)}}
+#app-proving .end{border-radius:16px;padding:18px;text-align:center;background:var(--gold);color:#1e1416}
+#app-proving .end.l{background:#b8321f;color:#fff}
+#app-proving .end.n{background:rgba(255,255,255,.15);color:#fff}
+#app-proving .end h3{font-size:clamp(24px,3.4vw,34px)}
+#app-proving .end p{margin:6px auto 0;max-width:60ch}
+#app-proving .alog{border-top:1px solid rgba(255,255,255,.15);padding-top:10px;max-height:240px;overflow-y:auto;font-size:15px}
+#app-proving .alog div{padding:4px 0;border-bottom:1px solid rgba(255,255,255,.07);color:#e9cfd4}
+#app-proving .alog b{color:#fbeff1}
+#app-proving .tl.has{width:92px;min-height:0;padding:0;border:0;background:none;box-shadow:none}
+#app-proving .tl.has img{border-radius:5px;box-shadow:0 3px 8px rgba(0,0,0,.55)}
+#app-proving .hand{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+#app-proving .hand .cimg{width:58px}
+#app-proving .hand .cimg:not(.has){display:none}
+#app-proving .drewc{display:flex;justify-content:center;gap:6px;margin-top:8px}
+#app-proving .drewc .cimg{width:84px}
+#app-proving .drewc .cimg:not(.has){display:none}
+@media(max-width:600px){#app-proving .zone{grid-template-columns:minmax(0,1fr)}
+#app-proving .lb{display:flex;gap:10px;align-items:baseline;text-align:left}
+#app-proving .lb small{max-width:none}
+#app-proving .tl{width:calc(50% - 4px)}
+#app-proving .tl.has{width:calc(25% - 6px)}}
+
+</style>
+<style>#app-proving #arena{min-height:100%}</style>
 </head>
 <body>
-<header><div class="wrap"><span class="pips" aria-hidden="true"><i class="pip" style="background:var(--W)"></i><i class="pip" style="background:var(--U)"></i><i class="pip" style="background:var(--B)"></i><i class="pip" style="background:var(--R)"></i><i class="pip" style="background:var(--G)"></i></span><h1>MTG Deck Tools</h1></div></header>
-<section class="hero"><div class="wrap"><h2>Build it. Check it. Test it.</h2><p>Three Commander tools powered by AI, with real card pictures, live prices and exact card data from Scryfall.</p></div></section>
-<main class="wrap">
-  <div class="apps">
-    <a class="app" href="deckforge.html" style="--c:#2a1d4e"><h3>Deckforge</h3><p>Build a deck by talking it through with AI.</p><ul><li>Asks what you want, then builds the full list</li><li>Keep or cut any card and it rebuilds around you</li><li>Real card pictures and today’s deck price</li></ul><span class="go">Open Deckforge →</span></a>
-    <a class="app" href="deckscope.html" style="--c:#0f4c48"><h3>Deckscope</h3><p>Analyze any deck you paste or upload.</p><ul><li>Bracket, power score and Game Changers</li><li>Infinite combos and how they work</li><li>Live price, upgrades and a card gallery</li></ul><span class="go">Open Deckscope →</span></a>
-    <a class="app" href="proving.html" style="--c:#6e1423"><h3>Proving Grounds</h3><p>Playtest your deck against AI opponents.</p><ul><li>Watch every game live on a real-card board</li><li>2,000 test hands for consistency</li><li>Results, star cards and upgrades</li></ul><span class="go">Open Proving Grounds →</span></a>
-  </div>
-  <div class="setup">
-    <div><h3>Setup</h3><div class="status" id="status"></div><button class="btn" type="button" id="set">Add or change API key</button></div>
-    <div><h3>Good to know</h3><ul>
-      <li>Your API key and your saved decks stay in this browser on this device. Use Menu → Download backup to move them to another device.</li>
-      <li>AI use is billed to your Anthropic account. A playtest of 3 games costs more than an analysis, which costs more than a chat message. Set a monthly limit at console.anthropic.com.</li>
-      <li>Card pictures, prices and card data come from <a href="https://scryfall.com" target="_blank" rel="noopener">Scryfall</a>. These tools aren’t affiliated with Wizards of the Coast or Scryfall.</li>
-    </ul></div>
-  </div>
+<header class="gnav"><div class="wrap">
+  <div class="gb"><span class="gp" aria-hidden="true"><i style="background:#efe6c4"></i><i style="background:#2b82c9"></i><i style="background:#4a3f48"></i><i style="background:#d2472c"></i><i style="background:#2f8a4e"></i></span><span class="gn">MTG Deck Tools</span></div>
+  <nav class="gt" aria-label="Tools"><button type="button" data-k="forge" style="--c:#4b3a85">Build</button><button type="button" data-k="scope" style="--c:#18625d">Analyze</button><button type="button" data-k="proving" style="--c:#8a1d30">Playtest</button></nav>
+</div></header>
+<section class="app" id="app-forge" aria-label="Build">
+<header class="top">
+  <div class="brand"><span class="pips" aria-hidden="true"><i class="pip W"></i><i class="pip U"></i><i class="pip B"></i><i class="pip R"></i><i class="pip G"></i></span><h1>Deckforge</h1></div>
+  <label class="sr" for="saved" style="position:absolute;left:-9999px">Saved decks</label>
+  <select id="saved" aria-label="Saved decks"><option value="">My decks…</option></select>
+  <button class="tb" id="newBtn" type="button">New deck</button>
+</header>
+<nav class="tabs" id="tabs" role="tablist">
+  <button role="tab" id="tChat" aria-selected="true" type="button">Chat</button>
+  <button role="tab" id="tDeck" aria-selected="false" type="button">Deck <span id="tCount"></span></button>
+</nav>
+
+
+<main class="main" id="main">
+<section class="chat" id="chatPane" aria-label="Conversation">
+  <div class="log" id="log" aria-live="polite"></div>
+  <div class="chips" id="sugg"></div>
+  <form class="compose" id="form">
+    <textarea id="input" rows="1" placeholder="Describe the deck you want…" aria-label="Message"></textarea>
+    <button class="send" id="sendBtn" type="submit">Send</button>
+  </form>
+</section>
+
+
+<aside class="deck" id="deckPane" aria-label="Your deck"></aside>
 </main>
+<div class="toast" id="toast" role="status"></div>
+</section>
+<section class="app" id="app-scope" aria-label="Analyze">
+<header class="top"><div class="wrap">
+  <div class="brand"><span class="pips" aria-hidden="true"><i class="pip W"></i><i class="pip U"></i><i class="pip B"></i><i class="pip R"></i><i class="pip G"></i></span><h1>Deckscope</h1></div>
+  <select id="saved" aria-label="Saved analyses"><option value="">Past analyses</option></select>
+  <button id="newBtn" type="button">New analysis</button>
+</div></header>
+
+
+<section class="wrap inp" id="inputView">
+  <h2>Check any Commander deck</h2>
+  <p class="lead">Paste a decklist or upload an export from Moxfield, Archidekt, MTGO or Arena. You’ll get its bracket, power, price, infinite combos, how it plays, and what to change.</p>
+  <textarea id="list" spellcheck="false" aria-label="Decklist" placeholder="1 Lathril, Blade of the Elves
+1 Sol Ring
+1 Llanowar Elves
+1 Elvish Archdruid
+…
+30 Forest
+
+Put your commander on the first line, or under a “Commander” heading."></textarea>
+  <div class="row2">
+    <span class="btn file" role="button">Upload decklist<input type="file" id="file" accept=".txt,.dek,.csv,.dec,.mwdeck,text/plain" aria-label="Upload decklist file"></span>
+    <span class="cmd"><label for="cmdSel">Commander</label><select id="cmdSel"><option value="">Paste a list first</option></select></span>
+    <button class="btn primary" id="go" type="button">Analyze deck</button>
+  </div>
+  <p class="hint" id="parseInfo">Sideboard and maybeboard sections are ignored. Set codes, foil marks and category tags are cleaned up automatically.</p>
+  <div class="prog" id="prog"><span class="pips"><i class="pip W"></i><i class="pip U"></i><i class="pip B"></i><i class="pip R"></i><i class="pip G"></i></span><span id="progTxt">Shuffling up…</span></div>
+  <div class="err" id="err" role="alert"></div>
+</section>
+
+
+<div id="report">
+<section class="verdict"><div class="wrap" id="verdict"></div></section>
+<div class="tocw"><nav class="wrap toc" id="toc"></nav></div>
+
+
+<main class="wrap" id="body"></main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+</section>
+<section class="app" id="app-proving" aria-label="Playtest">
+<header class="top"><div class="wrap">
+  <div class="brand"><span class="pips" aria-hidden="true"><i class="pip W"></i><i class="pip U"></i><i class="pip B"></i><i class="pip R"></i><i class="pip G"></i></span><h1>Proving Grounds</h1></div>
+  <select id="saved" aria-label="Past playtests"><option value="">Past playtests</option></select>
+  <button id="newBtn" type="button">New playtest</button>
+</div></header>
+
+
+<section class="wrap setup" id="setup">
+  <h2>Put your deck to the test</h2>
+  <p class="lead">Paste your decklist. Your real deck is shuffled and dealt for every game, and AI plays both sides against an opponent of the power you pick. You get the results of every game, turn by turn, and a coach’s report on what to upgrade.</p>
+  <textarea id="list" spellcheck="false" aria-label="Decklist" placeholder="1 Lathril, Blade of the Elves
+1 Sol Ring
+1 Llanowar Elves
+…
+30 Forest
+
+Commander on the first line, or under a “Commander” heading."></textarea>
+  <div class="row2">
+    <span class="btn file" role="button">Upload decklist<input type="file" id="file" accept=".txt,.dek,.csv,.dec,text/plain" aria-label="Upload decklist file"></span>
+    <label for="cmdSel">Commander</label><select id="cmdSel"><option value="">Paste a list first</option></select>
+  </div>
+  <p class="hint" id="parseInfo">Works with exports from Moxfield, Archidekt, MTGO, Arena, Deckforge or Deckscope.</p>
+  <div class="opts" id="opts"></div>
+  <button class="btn primary" id="go" type="button">Start playtest</button>
+  <button class="btn" id="stop" type="button" hidden>Stop</button>
+  <ul class="steps" id="steps"></ul>
+  <div class="err" id="err" role="alert"></div>
+</section>
+
+
+
+<section id="arena" aria-label="Live game"><div class="wrap">
+  <div class="ahead"><div><h2 id="aTitle">Game 1</h2><p id="aSub"></p></div>
+    <div class="ctrl"><button type="button" class="spd" data-s="slow">Slow</button><button type="button" class="spd" data-s="normal">Normal</button><button type="button" class="spd" data-s="fast">Fast</button><button type="button" id="pause">Pause</button><button type="button" id="skip">Skip to result</button><button type="button" id="aStop">Stop</button><button type="button" id="aBack" hidden>Back to results</button></div></div>
+  <div class="opps" id="oppZones"></div>
+  <div class="cap" id="cap" aria-live="polite"></div>
+  <div class="zone" id="youZone"><div class="lb"><small>You</small><b id="youLife">40</b></div><div class="bd" id="youBd"></div></div>
+  <div id="endBox"></div>
+  <div class="alog" id="alog"></div>
+</div></section>
+<div id="res">
+  <section class="band"><div class="wrap" id="band"></div></section>
+  <div class="tocw"><nav class="wrap toc"><a href="#s-coach">Upgrades</a><a href="#s-games">Games</a><a href="#s-cards">Card performance</a><a href="#s-gold">Consistency</a></nav></div>
+  <main class="wrap" id="body"></main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+</section>
+<script>{
+const TABS={forge:'build',scope:'analyze',proving:'playtest'};
+const KEYS=Object.fromEntries(Object.entries(TABS).map(([k,v])=>[v,k]));
+window.MTG={h:{},
+  on(k,f){this.h[k]=f},
+  text(p){return['1 '+p.commander,...(p.cards||[]).map(c=>c.qty+' '+c.name)].join('\n')},
+  show(k,push){document.querySelectorAll('.app').forEach(a=>a.classList.toggle('on',a.id==='app-'+k));document.querySelectorAll('.gt button').forEach(b=>b.setAttribute('aria-current',b.dataset.k===k?'page':'false'));try{localStorage.setItem('mtgtools.tab',k)}catch(e){}if(push!==false&&location.hash!=='#'+TABS[k])history.replaceState(null,'','#'+TABS[k])},
+  send(k,p,auto){this.show(k);const f=this.h[k];if(f)setTimeout(()=>f({...p,auto:!!auto}),20)}
+};
+document.querySelector('.gt').addEventListener('click',e=>{const b=e.target.closest('button');if(b)MTG.show(b.dataset.k)});
+const fromHash=()=>KEYS[location.hash.slice(1)];
+let start=fromHash();if(!start){try{start=localStorage.getItem('mtgtools.tab')}catch(e){}}
+MTG.show(TABS[start]?start:'forge',false);
+addEventListener('hashchange',()=>{const k=fromHash();if(k)MTG.show(k,false)});
+}</script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <script>
 {
-const s=()=>{let k='';try{k=JSON.parse(localStorage.getItem('mtgtools.settings')||'{}').key||''}catch(e){}document.getElementById('status').innerHTML=k?'<b>AI is ready.</b> Your API key is saved on this device.':'<b>One step left:</b> add your Anthropic API key to switch on the AI. Get it at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>.'};
-s();document.getElementById('set').onclick=()=>window.mtOpenSettings('');
-document.addEventListener('close',s,true);
+const R=document.getElementById('app-forge');const $=s=>R.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const FORMATS=['Commander','Standard','Pioneer','Modern','Pauper','Legacy','Casual 60-card'];
+const BUDGETS=['Under $50','Under $150','Under $400','No limit'];
+const POWER=['Casual','Focused','High power','Competitive'];
+const TYPES=['Commander','Creature','Planeswalker','Battle','Instant','Sorcery','Artifact','Enchantment','Land','Other'];
+const LS='deckforge.decks.v1';
+let sample=null,db=null,userId=null,busy=false,ctrl=null,toastT=null,saveQ=Promise.resolve();
+let picks={format:null,budget:null,power:null};
+let view='cards';try{view=localStorage.getItem('deckforge.view')==='list'?'list':'cards'}catch(e){}
+let st=fresh();
+let saved={};
+
+function fresh(){return{id:uid(),messages:[],deck:null,removed:[],suggestions:[],updated:Date.now()}}
+
+/* ---------- AI prompt ---------- */
+const RULES=`You are Deckforge, an expert Magic: The Gathering deck builder. You work with one player in a back-and-forth conversation until their deck is exactly what they want.
+
+How to work:
+- Use only real, existing Magic cards, spelled with their exact English Oracle names. Never invent cards.
+- Obey the format: Commander = exactly 100 cards counting the commander, singleton except basic lands, every card inside the commander's color identity. Standard/Pioneer/Modern/Legacy/Pauper = at least 60 main-deck cards, max 4 copies of a card except basic lands, only cards legal in that format (Pauper = commons only). Casual 60-card = 60 cards, any cards. Make the counts add up exactly.
+- If the player's request is missing something that changes the build a lot (format, colors or theme, budget, power level) and they have not answered it yet, ask up to 3 short questions and return "deck": null. Do not ask about things they already told you. Once you know enough, build a complete deck.
+- When you change a deck, return the FULL updated deck. Keep every card the player marked as kept. Never add back a card they cut unless they ask. Replace cut cards so the count stays right.
+- Respect the budget as best you know card prices; call out any card that is likely expensive.
+- After building or changing a deck, briefly say what you did and why (a few bullets), then ask ONE focused question that checks it matches their vision (e.g. speed, interaction level, a pet card, how it should feel to play).
+- Keep the reply friendly and tight: under 180 words. Plain text only; use "- " at the start of a line for bullets. No markdown headings or bold.
+- Give 2-4 short suggested replies the player could tap next, written as the player speaking.
+
+Respond with ONLY one JSON object, no code fences, in this shape:
+{"reply":"...","deck":null or {"name":"short evocative deck name","format":"...","commander":"card name or null","colors":"subset of WUBRG, or C for colorless","strategy":"1-2 sentences on how it wins","cards":[{"name":"Sol Ring","qty":1,"type":"Artifact","cmc":1,"role":"Ramp","cost":"{1}","line":"Artifact","text":"Tap: add two colorless mana.","pt":""}]},"suggestions":["..."]}
+"cost" is the printed mana cost in {X}{2}{W}{U/B} form ("" for lands). "line" is the full printed type line (e.g. "Legendary Creature — Elf Druid"). "text" is a very short summary of what the card does, at most 12 words. "pt" is power/toughness like "2/3" for creatures, loyalty like "4" for planeswalkers, else "". Every card needs these fields, every time.
+"type" is one of: Commander, Creature, Planeswalker, Battle, Instant, Sorcery, Artifact, Enchantment, Land. Use "Commander" as the type for the commander card (it is still in the list and counts toward 100). "role" is 1-3 words (Ramp, Removal, Draw, Win con, Synergy, Board wipe, Protection, Mana fixing...). List basic lands as one entry each with their qty.`;
+
+function compactDeck(d){
+  if(!d)return'none yet';
+  return JSON.stringify({name:d.name,format:d.format,commander:d.commander,colors:d.colors,strategy:d.strategy,cards:d.cards.map(c=>[c.qty,c.name,c.type,c.cmc,c.role,c.cost||'',c.lock?'KEPT':''])});
+}
+function buildInput(text){
+  const hist=st.messages.filter(m=>m.role==='user'||m.role==='ai').slice(-16).map(m=>({role:m.role==='ai'?'assistant':'user',content:m.text}));
+  while(hist.length&&hist[0].role!=='user')hist.shift();
+  const kept=(st.deck?.cards||[]).filter(c=>c.lock).map(c=>c.name);
+  const final=`${RULES}
+
+CURRENT DECK (each card: [qty, name, type, cmc, role, cost, KEPT?]):
+${compactDeck(st.deck)}
+
+Cards the player marked KEEP: ${kept.length?kept.join('; '):'none'}
+Cards the player CUT (do not re-add): ${st.removed.length?st.removed.join('; '):'none'}
+Scryfall check of the current deck: ${sfIssues||'no problems found'}${sfIssues?' (fix these in your next deck update)':''}
+
+PLAYER'S NEW MESSAGE:
+${text}`;
+  return [...hist,{role:'user',content:final}];
+}
+function parse(t){
+  const a=t.indexOf('{'),b=t.lastIndexOf('}');
+  if(a<0||b<=a)return null;
+  try{return JSON.parse(t.slice(a,b+1))}catch(e){return null}
+}
+function cleanDeck(d){
+  if(!d||!Array.isArray(d.cards))return null;
+  const kept=new Set((st.deck?.cards||[]).filter(c=>c.lock).map(c=>c.name.toLowerCase()));
+  const cards=d.cards.filter(c=>c&&c.name).map(c=>({name:String(c.name),qty:Math.max(1,parseInt(c.qty)||1),type:TYPES.includes(c.type)?c.type:'Other',cmc:Math.max(0,parseInt(c.cmc)||0),role:String(c.role||''),cost:String(c.cost||'').match(/\{[^{}]{1,5}\}/g)?.join('')||'',line:String(c.line||c.type||''),text:String(c.text||'').slice(0,140),pt:String(c.pt||'').slice(0,8),lock:kept.has(String(c.name).toLowerCase())}));
+  return{name:String(d.name||'Untitled deck'),format:String(d.format||''),commander:d.commander?String(d.commander):null,colors:String(d.colors||'').toUpperCase().replace(/[^WUBRGC]/g,''),strategy:String(d.strategy||''),cards};
+}
+
+/* ---------- sending ---------- */
+async function send(text){
+  text=text.trim();
+  if(!text||busy)return;
+  if(!sample){addErr('The AI connection isn’t available in this view. Open the page on claude.ai while signed in and try again.');return}
+  st.messages.push({role:'user',text});
+  st.suggestions=[];
+  $('#input').value='';autosize();
+  renderLog();renderSugg();
+  busy=true;$('#sendBtn').disabled=true;
+  const th=document.createElement('div');
+  th.className='msg ai thinking';
+  th.innerHTML='<span class="pips"><i class="pip W"></i><i class="pip U"></i><i class="pip B"></i><i class="pip R"></i><i class="pip G"></i></span><span id="thTxt">Thinking it over…</span>';
+  $('#log').appendChild(th);scrollLog();
+  ctrl=new AbortController();
+  try{
+    const res=await sample(buildInput(text),{modelTier:'complex',cache:false,signal:ctrl.signal,onText:({text:t})=>{
+      const n=(t.match(/"name"\s*:/g)||[]).length;
+      const el=R.querySelector('#thTxt');
+      if(el)el.textContent=n>2?`Sleeving cards… ${n-1} so far`:'Writing…';
+    }});
+    const out=parse(res.text||'');
+    if(!out||typeof out.reply!=='string'){
+      st.messages.push({role:'ai',text:(res.text||'').trim()||'Sorry, I lost my train of thought. Could you say that again?'});
+    }else{
+      const nd=cleanDeck(out.deck);
+      if(nd){st.deck=nd;flash()}
+      st.messages.push({role:'ai',text:out.reply});
+      st.suggestions=Array.isArray(out.suggestions)?out.suggestions.slice(0,4).map(String):[];
+      if(res.truncated)st.messages.push({role:'sys',text:'That answer was cut short. Ask me to “finish the list” if cards look missing.'});
+    }
+    st.updated=Date.now();
+    persist();
+  }catch(e){
+    th.remove();
+    st.messages.pop();
+    $('#input').value=text;
+    const m=e?.code==='not_granted'?'Add your Anthropic API key under Menu, then press Send again.':e?.code==='rate_limited'?'The AI is busy right now. Give it a minute, then press Send again.':'Something went wrong reaching the AI. Your message is back in the box; press Send to try again.';
+    addErr(m);
+  }finally{
+    busy=false;$('#sendBtn').disabled=false;ctrl=null;
+    renderAll();
+  }
+}
+
+/* ---------- rendering ---------- */
+function fmt(t){
+  const lines=String(t).split(/\n/);let h='',ul=false;
+  for(const l of lines){
+    const m=l.match(/^\s*[-•*]\s+(.*)/);
+    if(m){if(!ul){h+='<ul>';ul=true}h+='<li>'+esc(m[1])+'</li>'}
+    else{if(ul){h+='</ul>';ul=false}if(l.trim())h+='<p>'+esc(l)+'</p>'}
+  }
+  return h+(ul?'</ul>':'');
+}
+function startHTML(){
+  const g=(k,arr)=>`<div class="grp"><b>${k==='format'?'Format':k==='budget'?'Budget':'Power level'}</b><div class="chips" style="padding:0">${arr.map(v=>`<button type="button" class="chip pick" data-k="${k}" data-v="${esc(v)}" aria-pressed="${picks[k]===v}">${esc(v)}</button>`).join('')}</div></div>`;
+  return `<div class="start"><h2>What do you want to play?</h2><p>Tell me the deck you’re dreaming of: a commander you love, a theme, a combo, a feeling. Tap a few options if you like, then describe it below. I’ll ask what I need, build it, and keep tuning it with you until it’s right.</p>${g('format',FORMATS)}${g('budget',BUDGETS)}${g('power',POWER)}
+  <div class="grp"><b>Or start from an idea</b><div class="chips" style="padding:0">${['Dragons that go big','Elves swarm the board','A spooky graveyard deck','Annoying control that says no','Build around Atraxa, Praetors’ Voice','Cheap, fast and aggressive'].map(v=>`<button type="button" class="chip idea">${esc(v)}</button>`).join('')}</div></div></div>`;
+}
+function renderLog(){
+  const L=$('#log');
+  if(!st.messages.length){L.innerHTML=startHTML();return}
+  L.innerHTML=st.messages.map(m=>m.role==='user'?`<div class="msg user">${fmt(m.text)}</div>`:m.role==='sys'?`<div class="msg ai err">${fmt(m.text)}</div>`:`<div class="msg ai"><div class="who">Deckforge</div>${fmt(m.text)}</div>`).join('');
+  scrollLog();
+}
+function scrollLog(){const L=$('#log');L.scrollTop=L.scrollHeight}
+function renderSugg(){
+  $('#sugg').innerHTML=busy?'':st.suggestions.map(s=>`<button type="button" class="chip sug">${esc(s)}</button>`).join('');
+}
+function total(d){return d?d.cards.reduce((a,c)=>a+c.qty,0):0}
+function target(f){f=(f||'').toLowerCase();return f.includes('commander')||f.includes('edh')?[100,100]:f.includes('limited')||f.includes('draft')||f.includes('sealed')?[40,99]:[60,999]}
+function renderDeck(){
+  const P=$('#deckPane'),d=st.deck;
+  $('#tCount').textContent=d?`(${total(d)})`:'';
+  if(!d){P.innerHTML=`<div class="empty"><svg viewBox="0 0 260 200" aria-hidden="true"><g transform="translate(40 30)"><rect x="30" y="18" width="110" height="150" rx="10" fill="var(--mat2)" transform="rotate(-10 85 93)"/><rect x="50" y="12" width="110" height="150" rx="10" fill="var(--mat)" transform="rotate(6 105 87)"/><rect x="40" y="10" width="110" height="150" rx="10" fill="var(--bg)" stroke="var(--line)" stroke-width="2"/><rect x="50" y="22" width="90" height="62" rx="5" fill="var(--soft)"/>${['W','U','B','R','G'].map((c,i)=>`<circle cx="${62+i*17}" cy="110" r="7" fill="var(--${c})" stroke="var(--line)"/>`).join('')}<rect x="52" y="130" width="70" height="6" rx="3" fill="var(--line)"/><rect x="52" y="142" width="50" height="6" rx="3" fill="var(--line)"/></g></svg><h2 style="font-size:22px;margin-bottom:6px">Your deck appears here</h2><p>Mana curve, colors, and every card, live as we talk. Mark cards to keep or cut and I’ll rebuild around your choices.</p></div>`;return}
+  const n=total(d),[lo,hi]=target(d.format),bad=n<lo||n>hi;
+  const nonland=d.cards.filter(c=>c.type!=='Land');
+  const curve=Array(8).fill(0);nonland.forEach(c=>curve[Math.min(7,c.cmc)]+=c.qty);
+  const mx=Math.max(1,...curve);
+  const groups={};d.cards.forEach((c,i)=>{(groups[c.type]=groups[c.type]||[]).push([c,i])});
+  const avg=nonland.length?(nonland.reduce((a,c)=>a+c.cmc*c.qty,0)/nonland.reduce((a,c)=>a+c.qty,0)).toFixed(2):'0';
+  const cols=(d.colors||'C').split('').map(c=>`<i class="pip ${esc(c)}" title="${esc(c)}"></i>`).join('');
+  P.innerHTML=`<div class="dhead"><div class="meta"><span>${esc(d.format)}</span><span class="pips">${cols}</span></div><h2>${esc(d.name)}</h2>
+  <div class="meta"><span class="count ${bad?'bad':''}">${n} cards${bad?` (needs ${lo===hi?lo:lo+'+'})`:''}</span>${d.commander?`<span>Commander: ${esc(d.commander)}</span>`:''}<span>Avg. mana value ${avg}</span><span class="lp" id="livePrice">Price…</span></div><p class="note" id="sfWarn"></p>
+  ${d.strategy?`<p class="strat">${esc(d.strategy)}</p>`:''}</div>
+  <div class="curve" aria-label="Mana curve of non-land cards">${curve.map(v=>`<div class="bar"><em>${v||''}</em><span class="f" style="height:${v/mx*82}%"></span></div>`).join('')}</div>
+  <div class="axis" aria-hidden="true">${['0','1','2','3','4','5','6','7+'].map(x=>`<span>${x}</span>`).join('')}</div>
+  <div class="types">${TYPES.filter(t=>groups[t]).map(t=>`<span>${t==='Commander'?'Commander':t+'s'} ${groups[t].reduce((a,[c])=>a+c.qty,0)}</span>`).join('')}</div>
+  <div class="acts"><span class="seg" role="group" aria-label="View"><button type="button" class="vw" data-v="cards" aria-pressed="${view==='cards'}">Cards</button><button type="button" class="vw" data-v="list" aria-pressed="${view==='list'}">List</button></span><button type="button" id="copyBtn">Copy decklist</button><button type="button" id="checkBtn">Check this deck</button><button type="button" id="toScope">Analyze it</button><button type="button" id="toProving">Playtest it</button></div>
+  ${TYPES.filter(t=>groups[t]).map(t=>{const g=groups[t].sort((a,b)=>a[0].cmc-b[0].cmc||a[0].name.localeCompare(b[0].name));return `<div class="sec"><h3><span>${t==='Commander'?'Commander':t+'s'}</span><span>${g.reduce((a,[c])=>a+c.qty,0)}</span></h3>${view==='cards'?`<div class="mgrid">${g.map(([c,i])=>tile(c,i)).join('')}</div>`:g.map(([c,i])=>`<div class="row ${c.lock?'locked':''}"><span class="q">${c.qty}</span><span><a href="https://scryfall.com/search?q=${encodeURIComponent('!"'+c.name+'"')}" target="_blank" rel="noopener">${esc(c.name)}</a><span class="role">${c.type!=='Land'?'MV '+c.cmc+(c.role?' · ':''):''}${esc(c.role)}</span></span><span class="btns"><button type="button" class="keep" data-i="${i}" aria-pressed="${!!c.lock}" aria-label="Keep ${esc(c.name)}">Keep</button><button type="button" class="cut" data-i="${i}" aria-label="Cut ${esc(c.name)}">Cut</button></span></div>`).join('')}</div>`}).join('')}
+  ${st.removed.length?`<p class="note">Cut so far: ${esc(st.removed.join(', '))}</p>`:''}
+  <p class="note">Tap any card for a closer look, its price and legality. AI can occasionally get a card or count wrong; ask “check this deck” anytime.</p>`;
+  updateSF(d);
+}
+const sfOne=n=>'https://scryfall.com/search?q='+encodeURIComponent('!"'+n+'"');
+const sfMany=ns=>'https://scryfall.com/search?unique=cards&as=grid&order=cmc&q='+encodeURIComponent([...new Set(ns)].map(n=>'!"'+n+'"').join(' or '));
+function chunk(a,n){a=[...new Set(a)];const o=[];for(let i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o}
+function frameOf(c){
+  const cs=[...new Set((c.cost.match(/[WUBRG]/g)||[]))];
+  if(cs.length>1)return'M';if(cs.length===1)return cs[0];
+  if(c.type==='Land')return'L';
+  if(c.type==='Commander'||!c.cost){const dc=(st.deck?.colors||'').replace(/C/g,'');if(c.type==='Commander')return dc.length>1?'M':dc||'A'}
+  return'A';
+}
+function sym(s){
+  const t=s.slice(1,-1).toUpperCase();
+  if(/^[WUBRGC]$/.test(t))return`<i class="ms s${t}" title="${t}"></i>`;
+  const h=t.match(/^([WUBRG2])\/([WUBRGP])$/);
+  if(h)return`<i class="ms" style="background:linear-gradient(135deg,var(--${h[1]==='2'?'C':h[1]}) 50%,var(--${h[2]==='P'?'C':h[2]}) 50%)" title="${esc(t)}"></i>`;
+  return`<i class="ms sN">${esc(t)}</i>`;
+}
+function tile(c,i){
+  const f=frameOf(c);
+  return`<div class="mc f-${f} ${c.lock?'locked':''}"><a class="mbl" href="${sfOne(c.name)}" target="_blank" rel="noopener" title="${esc(c.name)}"><span class="mb cimg" data-card="${esc(c.name)}" data-size="normal">
+  <span class="mt"><b>${esc(c.name)}</b><span class="cost">${(c.cost.match(/\{[^{}]+\}/g)||[]).map(sym).join('')}</span></span>
+  <span class="ma"><span>${esc(c.role||c.type)}</span></span>
+  <span class="ml">${esc(c.line||c.type)}</span>
+  <span class="mx">${esc(c.text)}</span>
+  ${c.pt?`<span class="mp">${esc(c.pt)}</span>`:''}</span></a>
+  ${c.qty>1?`<span class="mq">×${c.qty}</span>`:''}
+  <span class="mbt"><button type="button" class="keep" data-i="${i}" aria-pressed="${!!c.lock}" aria-label="Keep ${esc(c.name)}">${c.lock?'Kept':'Keep'}</button><button type="button" class="cut" data-i="${i}" aria-label="Cut ${esc(c.name)}">Cut</button></span></div>`;
+}
+let sfIssues='';
+function updateSF(d){
+  Scry.get(d.cards.map(c=>c.name)).then(()=>{
+    if(st.deck!==d)return;
+    let tot=0,unp=0;const nf=[],il=[],off=[];
+    const cmd=d.commander?Scry.info(d.commander):null,cci=cmd?cmd.ci:'';
+    d.cards.forEach(c=>{const i=Scry.info(c.name);if(!i){if(Scry.missing(c.name))nf.push(c.name);return}
+      if(i.usd!=null)tot+=i.usd*c.qty;else unp++;
+      if(/commander/i.test(d.format)){if(i.leg&&i.leg!=='legal')il.push(c.name+' ('+i.leg.replace('_',' ')+')');if(cmd&&i.ci&&![...i.ci].every(x=>cci.includes(x)))off.push(c.name)}});
+    const lp=R.querySelector('#livePrice');if(lp)lp.textContent='$'+(tot>=100?Math.round(tot).toLocaleString('en-US'):tot.toFixed(2))+' today'+(unp?` (${unp} unpriced)`:'');
+    const parts=[];if(nf.length)parts.push('Not found on Scryfall (check spelling): '+nf.join(', '));if(il.length)parts.push('Not legal in Commander: '+il.join(', '));if(off.length)parts.push('Outside the commander’s colors: '+off.join(', '));
+    sfIssues=parts.join('. ');const w=R.querySelector('#sfWarn');if(w)w.textContent=sfIssues;
+  });
+}
+function renderSaved(){
+  const S=$('#saved');const list=Object.values(saved).filter(x=>x&&x.id).sort((a,b)=>b.updated-a.updated);
+  S.innerHTML=`<option value="">${list.length?'My decks ('+list.length+')':'My decks'}</option>`+list.map(x=>`<option value="${esc(x.id)}" ${x.id===st.id?'selected':''}>${esc(x.deck?.name||firstLine(x))}</option>`).join('');
+}
+function firstLine(x){const m=x.messages?.find(m=>m.role==='user');return m?m.text.slice(0,40):'Untitled'}
+function renderAll(){renderLog();renderSugg();renderDeck();renderSaved()}
+function addErr(t){const e=document.createElement('div');e.className='msg ai err';e.innerHTML=fmt(t);$('#log').appendChild(e);scrollLog()}
+function toast(t){const T=$('#toast');T.textContent=t;T.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>T.classList.remove('on'),2600)}
+function flash(){if(matchMedia('(max-width:900px)').matches)toast('Deck updated. Tap “Deck” to see it.')}
+function autosize(){const i=$('#input');i.style.height='auto';i.style.height=Math.min(180,i.scrollHeight)+'px'}
+
+/* ---------- saving ---------- */
+function persist(){
+  const doc=JSON.parse(JSON.stringify({...st,messages:st.messages.slice(-80)}));
+  saved[st.id]=doc;renderSaved();
+  try{localStorage.setItem(LS,JSON.stringify(saved))}catch(e){}
+  if(db&&userId){saveQ=saveQ.then(()=>db.collection('data/users/'+userId+'/lists/forge').doc(st.id).set(doc)).catch(()=>{})}
+}
+function loadLocal(){try{const v=JSON.parse(localStorage.getItem(LS)||'{}');if(v&&typeof v==='object')saved=v}catch(e){}}
+
+/* ---------- events ---------- */
+$('#form').addEventListener('submit',e=>{
+  e.preventDefault();
+  let t=$('#input').value;
+  if(!st.messages.length&&(picks.format||picks.budget||picks.power)){
+    const bits=[picks.format&&'Format: '+picks.format,picks.budget&&'Budget: '+picks.budget,picks.power&&'Power level: '+picks.power].filter(Boolean).join('. ');
+    t=(t.trim()?t.trim()+'\n\n':'')+bits+'.';
+  }
+  send(t);
+});
+$('#input').addEventListener('input',autosize);
+$('#input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();$('#form').requestSubmit()}});
+$('#log').addEventListener('click',e=>{
+  const p=e.target.closest('.pick');
+  if(p){const k=p.dataset.k,v=p.dataset.v;picks[k]=picks[k]===v?null:v;renderLog();return}
+  const i=e.target.closest('.idea');
+  if(i){$('#input').value=i.textContent;autosize();$('#input').focus()}
+});
+$('#sugg').addEventListener('click',e=>{const s=e.target.closest('.sug');if(s)send(s.textContent)});
+$('#deckPane').addEventListener('click',async e=>{
+  const vw=e.target.closest('.vw');
+  if(vw){view=vw.dataset.v;try{localStorage.setItem('deckforge.view',view)}catch(err){}renderDeck();return}
+  const k=e.target.closest('.keep'),c=e.target.closest('.cut');
+  if(k){const card=st.deck.cards[+k.dataset.i];card.lock=!card.lock;persist();renderDeck();toast(card.lock?`Keeping ${card.name}`:`${card.name} is no longer kept`);return}
+  if(c){const card=st.deck.cards.splice(+c.dataset.i,1)[0];if(!st.removed.includes(card.name))st.removed.push(card.name);persist();renderDeck();
+    st.suggestions=[`Replace the cards I cut`,...st.suggestions.filter(s=>!/replace the cards/i.test(s))].slice(0,4);renderSugg();
+    toast(`Cut ${card.name}. Tap “Replace the cards I cut” when ready.`);return}
+  if(e.target.id==='copyBtn'){
+    const d=st.deck,cmd=d.cards.filter(c=>c.type==='Commander');
+    const rest=d.cards.filter(c=>c.type!=='Commander');
+    const txt=(cmd.length?'Commander\n'+cmd.map(c=>`${c.qty} ${c.name}`).join('\n')+'\n\nDeck\n':'')+rest.map(c=>`${c.qty} ${c.name}`).join('\n');
+    try{await navigator.clipboard.writeText(txt);toast('Decklist copied. Paste it into Arena, Moxfield or Archidekt.')}catch(err){toast('Couldn’t copy here. Try opening the page in its own tab.')}
+  }
+  if(e.target.id==='toScope'){MTG.send('scope',forgePayload(st.deck),true);return}
+  if(e.target.id==='toProving'){MTG.send('proving',forgePayload(st.deck));return}
+  if(e.target.id==='checkBtn'){send('Please check this deck carefully: exact card count for the format, legality, color identity, any misspelled or non-existent card names, and whether the mana base supports the colors. Fix anything wrong and tell me what you changed.');if(matchMedia('(max-width:900px)').matches)setTab('chat')}
+});
+$('#newBtn').addEventListener('click',()=>{if(busy)ctrl?.abort();st=fresh();picks={format:null,budget:null,power:null};renderAll();setTab('chat');$('#input').focus()});
+$('#saved').addEventListener('change',e=>{const v=e.target.value;if(!v||!saved[v])return;if(busy)ctrl?.abort();st=JSON.parse(JSON.stringify(saved[v]));st.removed=st.removed||[];st.suggestions=st.suggestions||[];renderAll()});
+function setTab(t){$('#main').dataset.tab=t;$('#tChat').setAttribute('aria-selected',t==='chat');$('#tDeck').setAttribute('aria-selected',t==='deck')}
+$('#tChat').addEventListener('click',()=>setTab('chat'));
+$('#tDeck').addEventListener('click',()=>setTab('deck'));
+
+/* ---------- hand-offs between tabs ---------- */
+function forgePayload(d){
+  const cmd=d.commander||(d.cards.find(c=>c.type==='Commander')||{}).name||d.cards[0]?.name||'';
+  return{name:d.name,commander:cmd,cards:d.cards.filter(c=>c.type!=='Commander'&&c.name!==cmd).map(c=>({name:c.name,qty:c.qty,type:c.type,mv:c.cmc,role:c.role}))};
+}
+MTG.on('forge',p=>{
+  if(busy)ctrl?.abort();
+  st=fresh();
+  const cards=[{name:p.commander,qty:1,type:'Commander',cmc:p.cmdMv||0,role:'Commander',cost:'',line:'',text:'',pt:''},...p.cards.map(c=>({name:c.name,qty:c.qty,type:TYPES.includes(c.type)&&c.type!=='Commander'?c.type:'Other',cmc:Math.max(0,parseInt(c.mv)||0),role:c.role||'',cost:'',line:'',text:'',pt:''}))];
+  st.deck={name:p.name||('Deck: '+p.commander),format:'Commander',commander:p.commander,colors:p.colors||'',strategy:'',cards};
+  const n=cards.reduce((a,c)=>a+c.qty,0);
+  st.messages=[{role:'ai',text:`I’ve loaded ${st.deck.name} (${n} cards) from ${p.from||'another tab'}.${p.note?' The upgrades are ready in the message box. Press Send to apply them, or edit them first.':' Tell me what you’d like to change.'}`}];
+  st.suggestions=p.note?[]:['Check this deck for problems','Make it stronger','Make it cheaper'];
+  persist();renderAll();setTab('deck');
+  if(p.note){$('#input').value=p.note;autosize();setTab('chat')}
+});
+
+/* ---------- boot ---------- */
+setTab('chat');loadLocal();renderAll();
+(async()=>{
+  try{sample=await claude.use('sample')}catch(e){sample=null}
+  try{
+    db=await claude.use('db');const user=await claude.use('user');
+    if(db&&user){userId=await user.id();
+      const timer=setTimeout(()=>{},10000);
+      const snap=await db.collection('data/users/'+userId+'/lists/forge').get();clearTimeout(timer);
+      snap.docs.forEach(s=>{const v=s.data();if(v&&v.id&&(!saved[v.id]||(saved[v.id].updated||0)<(v.updated||0)))saved[v.id]=JSON.parse(JSON.stringify(v))});
+      renderSaved();
+    }
+  }catch(e){}
+})();
+}
+</script>
+<script>
+{
+const R=document.getElementById('app-scope');const $=s=>R.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const LS='deckscope.v1';
+/* Official Game Changers list, last changed by Wizards on 9 Feb 2026 (53 cards). */
+const GC=["Ad Nauseam","Ancient Tomb","Aura Shards","Biorhythm","Bolas's Citadel","Braids, Cabal Minion","Chrome Mox","Coalition Victory","Consecrated Sphinx","Crop Rotation","Cyclonic Rift","Demonic Tutor","Drannith Magistrate","Enlightened Tutor","Farewell","Field of the Dead","Fierce Guardianship","Force of Will","Gaea's Cradle","Gamble","Gifts Ungiven","Glacial Chasm","Grand Arbiter Augustin IV","Grim Monolith","Humility","Imperial Seal","Intuition","Jeska's Will","Lion's Eye Diamond","Mana Vault","Mishra's Workshop","Mox Diamond","Mystical Tutor","Narset, Parter of Veils","Natural Order","Necropotence","Notion Thief","Opposition Agent","Orcish Bowmasters","Panoptic Mirror","Rhystic Study","Seedborn Muse","Serra's Sanctum","Smothering Tithe","Survival of the Fittest","Teferi's Protection","Tergrid, God of Fright","Thassa's Oracle","The One Ring","The Tabernacle at Pendrell Vale","Underworld Breach","Vampiric Tutor","Worldly Tutor"];
+const norm=n=>String(n).toLowerCase().replace(/[’‘`]/g,"'").split(' // ')[0].split(' / ')[0].trim();
+const GCS=new Set(GC.map(norm));
+const TORD=['Creature','Planeswalker','Battle','Instant','Sorcery','Artifact','Enchantment','Land','Other',''];
+const BN=['','Exhibition','Core','Upgraded','Optimized','cEDH'];
+const BASICS=new Set(['plains','island','swamp','mountain','forest','wastes','snow-covered plains','snow-covered island','snow-covered swamp','snow-covered mountain','snow-covered forest']);
+const TAGS=[['land','Lands',36,38],['ramp','Ramp',10,12],['draw','Card draw',10,12],['removal','Removal',8,10],['wipe','Board wipes',2,4],['counter','Counterspells',0,0],['protection','Protection',0,0],['tutor','Tutors',0,0],['wincon','Win conditions',0,0]];
+let sample=null,db=null,userId=null,busy=false,saved={},cur=null,parsed={cards:[],commanders:[]},sortBy={k:'price',d:-1},saveQ=Promise.resolve(),toastT;
+
+/* ---------- parsing ---------- */
+function cleanName(s){
+  return s.replace(/\s+\*[A-Z]\*\s*/g,' ').replace(/\s+#.*$/,'').replace(/\s+\^.*$/,'').replace(/\s+\[[^\]]*\]\s*/g,' ')
+    .replace(/\s+\([A-Za-z0-9]{2,6}\)(\s+[A-Za-z0-9★-]+)?\s*$/,'').replace(/\s+<[^>]*>\s*$/,'').replace(/\s+\/\/?\s+/g,' // ').trim();
+}
+function parseList(text){
+  const out=[],cmds=[];let sec='main';
+  if(/<Cards\s/i.test(text)){
+    for(const m of text.matchAll(/<Cards[^>]*Quantity="(\d+)"[^>]*Sideboard="(true|false)"[^>]*Name="([^"]+)"/gi)){const it={qty:+m[1],name:cleanName(m[3])};(m[2]==='true'?cmds:out).push(it)}
+    return{cards:out,commanders:cmds};
+  }
+  const lines=text.split(/\r?\n/);
+  let csv=null;
+  if(/^"?(count|quantity|qty)"?\s*,/i.test(lines[0]||'')){const h=lines[0].split(',').map(x=>x.replace(/"/g,'').trim().toLowerCase());csv={q:h.findIndex(x=>/count|quantity|qty/.test(x)),n:h.findIndex(x=>x==='name'||x==='card name'||x==='card')};lines.shift()}
+  for(let raw of lines){
+    let l=raw.trim();if(!l)continue;
+    if(csv){const cells=l.match(/("([^"]|"")*"|[^,]*)(,|$)/g).map(x=>x.replace(/,$/,'').replace(/^"|"$/g,'').replace(/""/g,'"'));const nm=cells[csv.n];if(nm)out.push({qty:parseInt(cells[csv.q])||1,name:cleanName(nm)});continue}
+    const h=l.replace(/^\/\/\s*/,'').replace(/:$/,'').toLowerCase();
+    if(/^(commanders?|command zone)(\s*\(\d+\))?$/.test(h)){sec='cmd';continue}
+    if(/^(deck|main ?deck|mainboard|main|companion|creatures?|instants?|sorcery|sorceries|artifacts?|enchantments?|planeswalkers?|lands?|battles?|other)(\s*\(\d+\))?$/.test(h)){sec='main';continue}
+    if(/^(sideboard|maybeboard|considering|tokens?|maybe)(\s*\(\d+\))?$/.test(h)){sec='skip';continue}
+    if(l.startsWith('//')||l.startsWith('#'))continue;
+    if(/^SB:\s*/i.test(l)){continue}
+    const m=l.match(/^(\d+)\s*x?\s+(.+)$/i);
+    const it=m?{qty:+m[1],name:cleanName(m[2])}:{qty:1,name:cleanName(l)};
+    if(!it.name||sec==='skip')continue;
+    (sec==='cmd'?cmds:out).push(it);
+  }
+  const merged=[];const idx={};
+  for(const c of out){const k=norm(c.name);if(idx[k]!=null)merged[idx[k]].qty+=c.qty;else{idx[k]=merged.length;merged.push({...c})}}
+  return{cards:merged,commanders:cmds};
+}
+function refreshParse(){
+  parsed=parseList($('#list').value);
+  const all=[...parsed.commanders,...parsed.cards];
+  const n=all.reduce((a,c)=>a+c.qty,0);
+  const sel=$('#cmdSel');
+  if(!all.length){sel.innerHTML='<option value="">Paste a list first</option>';$('#parseInfo').textContent='Sideboard and maybeboard sections are ignored. Set codes, foil marks and category tags are cleaned up automatically.';return}
+  const prev=sel.value;
+  const def=parsed.commanders.length?parsed.commanders.map(c=>c.name).join(' + '):parsed.cards[0].name;
+  const opts=[...new Set([def,...parsed.cards.filter(c=>c.qty===1&&!BASICS.has(norm(c.name))).map(c=>c.name)])];
+  sel.innerHTML=opts.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join('');
+  if(prev&&opts.includes(prev))sel.value=prev;
+  $('#parseInfo').textContent=`Found ${n} cards (${all.length} different). ${n===100?'That’s a full Commander deck.':n<100?'A Commander deck has 100; the analysis will note what’s missing.':'That’s over 100; the analysis will flag it.'}`;
+}
+
+/* ---------- AI ---------- */
+function prompt(cmd,list,gcs){
+  return `You are an expert Magic: The Gathering Commander (EDH) deck analyst, like edhcheck.com plus an experienced judge and deckbuilder. Analyze this deck completely and accurately.
+
+Commander(s): ${cmd}
+Each card line: quantity, name | mana cost | type line | Oracle text (official card data from Scryfall; trust it over memory).
+Decklist (${list.reduce((a,c)=>a+c.qty,0)} cards):
+${list.map(cardLine).join('\n')}
+
+Official Game Changers found in this list (already checked, trust this): ${gcs.length?gcs.join('; '):'none'}
+
+Commander Brackets (current, beta):
+1 Exhibition: theme over power, no Game Changers, no mass land denial, no chained extra turns, no two-card infinite combos. Expect 9+ turns.
+2 Core: unoptimized, incremental telegraphed wins, no Game Changers, no mass land denial, no chained extra turns, no two-card infinite combos. Expect 8+ turns.
+3 Upgraded: strong synergy, up to 3 Game Changers, no mass land denial, no chained extra turns, no two-card infinite combos that can realistically come together early (before about turn 6). Expect 6+ turns.
+4 Optimized: lethal, fast, consistent, any number of Game Changers, no other restrictions. Expect 4+ turns.
+5 cEDH: built for the competitive cEDH metagame; games can end any turn.
+
+Rules for your answer:
+- Only state facts you are confident about. Use exact English card names from the list.
+- Combos: list every real combo in the deck, infinite or game-winning, including ones that use the commander. Only list combos whose every piece is in the list or is the commander. Explain each step simply.
+- Prices: your best estimate of a typical current USD market price of the cheapest normal printing of each card (basic lands 0). They are estimates; be realistic.
+- Tags for each card, any of: land, ramp, draw, removal, wipe, counter, protection, tutor, wincon, engine, recursion, combo, fastmana, stax, extraturn, mld.
+- Include every card from the list and the commander in "cards" exactly once.
+- Plain text in all strings. No markdown.
+
+Return ONLY one JSON object, no code fences:
+{"name":"evocative nickname for the deck","colors":"WUBRG subset","archetype":"short archetype","summary":"3-4 sentences: what the deck does and how it wins","gameplan":[{"phase":"Early game (turns 1-3)","text":"..."},{"phase":"Mid game","text":"..."},{"phase":"Late game","text":"..."}],"winCons":[{"name":"...","cards":["..."],"how":"..."}],"combos":[{"cards":["A","B"],"result":"e.g. infinite mana / infinite damage, wins the game","infinite":true,"twoCard":true,"early":false,"how":"step by step in 1-3 sentences"}],"massLandDenial":["cards"],"extraTurns":["cards"],"chainsExtraTurns":false,"bracket":{"value":3,"reasons":["short reason"]},"power":{"score":6.5,"up":["what pushes power up"],"down":["what holds it back"]},"cards":[["Card Name",2,"Creature",1.25,["ramp"]]],"illegal":[{"name":"...","why":"banned / outside color identity / not singleton"}],"salt":{"score":1.5,"cards":["most annoying cards"],"note":"..."},"strengths":["..."],"weaknesses":["..."],"upgrades":[{"add":"card","cut":"card","why":"..."}],"budget":[{"card":"expensive card in deck","swap":"cheaper alternative","save":20,"why":"..."}],"mulligan":"what a keepable opening hand looks like","tips":["how to pilot it well"]}
+In "cards" each entry is [name, mana value, main card type (Creature, Instant, Sorcery, Artifact, Enchantment, Planeswalker, Land, Battle), estimated USD price, tags]. power.score is 1-10 with one decimal. salt.score is 0-4. Give 5 upgrades and up to 5 budget swaps.`;
+}
+function parseJSON(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<=a)return null;try{return JSON.parse(t.slice(a,b+1))}catch(e){return null}}
+
+async function analyze(){
+  if(busy)return;
+  refreshParse();
+  const err=$('#err');err.textContent='';
+  if(!parsed.cards.length&&!parsed.commanders.length){err.textContent='Paste a decklist or upload a file first.';return}
+  if(!sample){err.textContent='The AI connection isn’t available in this view. Open the page on claude.ai while signed in and try again.';return}
+  const cmd=$('#cmdSel').value||parsed.cards[0].name;
+  const cmdNames=cmd.split(' + ').map(norm);
+  const list=[...parsed.commanders.filter(c=>!cmdNames.includes(norm(c.name))),...parsed.cards].filter(c=>!cmdNames.includes(norm(c.name)));
+  const all=[...cmd.split(' + ').map(n=>({qty:1,name:n})),...list];
+  busy=true;$('#go').disabled=true;$('#prog').classList.add('on');$('#progTxt').textContent='Looking up every card on Scryfall…';
+  try{await Scry.get(all.map(c=>c.name))}catch(x){}
+  const gcs=all.filter(c=>GCS.has(norm(c.name))||Scry.info(c.name)?.gc).map(c=>c.name);
+  const sf=Object.fromEntries(all.map(c=>{const i=Scry.info(c.name);return[norm(c.name),i?{usd:i.usd,mv:i.mv,type:i.type,leg:i.leg,ci:i.ci,gc:i.gc,found:1}:{found:Scry.missing(c.name)?0:1}]}));
+  $('#progTxt').textContent='Reading the deck…';
+  try{
+    const res=await sample(prompt(cmd,all,gcs),{modelTier:'complex',cache:false,onText:({text})=>{const n=(text.match(/\],\s*\[/g)||[]).length;$('#progTxt').textContent=text.includes('"cards"')?`Pricing and tagging cards… ${n+1} of ${all.length}`:text.includes('"combos"')?'Hunting for combos…':'Working out the game plan…'}});
+    const r=parseJSON(res.text||'');
+    if(!r||!Array.isArray(r.cards))throw{code:'parse'};
+    cur={id:uid(),created:Date.now(),updated:Date.now(),commander:cmd,list:all,gcs,sf,r,qa:[],truncated:!!res.truncated};
+    persist();renderReport();
+  }catch(e){
+    err.textContent=e?.code==='not_granted'?'Add your Anthropic API key under Menu, then press Analyze again.':e?.code==='rate_limited'?'The AI is busy. Wait a minute, then press Analyze again.':e?.code==='parse'?'The analysis came back incomplete. Press Analyze to try again.':'Something went wrong reaching the AI. Press Analyze to try again.';
+  }finally{busy=false;$('#go').disabled=false;$('#prog').classList.remove('on')}
+}
+
+/* ---------- derived numbers ---------- */
+function derive(a){
+  const r=a.r,info={};
+  (r.cards||[]).forEach(c=>{if(Array.isArray(c)&&c[0])info[norm(c[0])]={name:String(c[0]),mv:Math.max(0,parseInt(c[1])||0),type:String(c[2]||''),price:typeof c[3]==='number'?c[3]:parseFloat(c[3]),tags:Array.isArray(c[4])?c[4].map(String):[]}});
+  const SF=a.sf||{};let livePriced=0;
+  const rows=a.list.map(c=>{const i=info[norm(c.name)]||{};const s=SF[norm(c.name)];const basic=BASICS.has(norm(c.name));const real=s&&s.found&&s.type;let price=basic?0:(isFinite(i.price)?i.price:null);if(real&&s.usd!=null&&!basic){price=s.usd;livePriced++}return{name:c.name,qty:c.qty,mv:real?s.mv:(i.mv??null),type:real?Scry.mainType(s.type):(i.type||(basic?'Land':'')),price,tags:i.tags||(basic?['land']:[]),gc:GCS.has(norm(c.name))||!!(s&&s.gc)}});
+  rows.forEach(x=>{if(/land/i.test(x.type)&&!x.tags.includes('land'))x.tags.push('land')});
+  const total=rows.reduce((s,x)=>s+(x.price||0)*x.qty,0);
+  const unknown=rows.filter(x=>x.price==null).length;
+  const count=rows.reduce((s,x)=>s+x.qty,0);
+  const combos=(r.combos||[]).filter(c=>Array.isArray(c.cards)&&c.cards.length);
+  const mld=(r.massLandDenial||[]).map(String),xt=(r.extraTurns||[]).map(String);
+  const gc=a.gcs.length;
+  const why=[];let floor=1;
+  if(gc>3){floor=4;why.push(`${gc} Game Changers: more than 3 puts a deck in Bracket 4 or higher.`)}
+  else if(gc>0){floor=3;why.push(`${gc} Game Changer${gc>1?'s':''}: any Game Changer puts a deck in Bracket 3 or higher (up to 3 allowed there).`)}
+  else why.push('No Game Changers, so Brackets 1–2 are possible on that count.');
+  const two=combos.filter(c=>c.infinite&&c.twoCard!==false&&c.cards.length<=2);
+  if(two.some(c=>c.early)){floor=Math.max(floor,4);why.push('A two-card infinite combo that can come together early: that’s Bracket 4 territory.')}
+  else if(two.length){floor=Math.max(floor,3);why.push(`${two.length} two-card infinite combo${two.length>1?'s':''}: Brackets 1–2 don’t allow them.`)}
+  if(mld.length){floor=Math.max(floor,4);why.push('Mass land denial ('+mld.join(', ')+'): only allowed in Bracket 4+.')}
+  if(r.chainsExtraTurns){floor=Math.max(floor,4);why.push('Chains extra turns ('+xt.join(', ')+'): only allowed in Bracket 4+.')}
+  const ai=Math.min(5,Math.max(1,parseInt(r.bracket?.value)||floor));
+  const b=Math.max(ai,floor);
+  const cmdS=a.commander.split(' + ').map(n=>SF[norm(n)]).filter(Boolean);const cci=cmdS.map(x=>x.ci||'').join('');
+  const local=[];a.list.forEach(c=>{const s=SF[norm(c.name)];if(!s)return;if(!s.found)local.push({name:c.name,why:'not found on Scryfall; check the spelling'});else if(s.leg&&s.leg!=='legal')local.push({name:c.name,why:s.leg.replace('_',' ')+' in Commander'});else if(cmdS.length&&s.ci&&![...s.ci].every(x=>cci.includes(x)))local.push({name:c.name,why:'outside the commander’s color identity'});if(c.qty>1&&!BASICS.has(norm(c.name))&&s.found)local.push({name:c.name,why:c.qty+' copies in a singleton format (fine only if the card allows it)'})});
+  const live=livePriced>=Math.max(1,rows.filter(x=>!BASICS.has(norm(x.name))).length*0.6);
+  return{rows,total,unknown,count,combos,mld,xt,b,floor,ai,why,local,live};
+}
+const money=v=>'$'+(v>=100?Math.round(v).toLocaleString('en-US'):v.toFixed(2));
+const sfOne=n=>'https://scryfall.com/search?q='+encodeURIComponent('!"'+n+'"');
+const sfMany=(ns,as)=>'https://scryfall.com/search?unique=cards&as='+as+'&order='+(as==='checklist'?'usd':'cmc')+'&q='+encodeURIComponent([...new Set(ns)].map(n=>'!"'+n+'"').join(' or '));
+const csb=cs=>'https://commanderspellbook.com/search/?q='+encodeURIComponent(cs.map(c=>'card:"'+c+'"').join(' '));
+function chunk(a,n){a=[...new Set(a)];const o=[];for(let i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o}
+const L=a=>Array.isArray(a)?a:[];
+const cardChip=n=>`<a class="chip cc ${GCS.has(norm(n))?'gc':''}" href="${sfOne(n)}" target="_blank" rel="noopener"><span class="cimg" data-card="${esc(n)}" data-size="art"></span>${esc(n)}</a>`;
+function cardLine(c){const i=Scry.info(c.name);return c.qty+' '+c.name+(i?` | ${i.cost||'-'} | ${i.type} | ${i.text.slice(0,320).replace(/\n/g,' ')}`:'')}
+
+/* ---------- report ---------- */
+function renderReport(){
+  const a=cur,r=a.r,d=derive(a);
+  $('#inputView').style.display='none';$('#report').classList.add('on');
+  const pw=Math.min(10,Math.max(1,parseFloat(r.power?.score)||5));
+  const cols=String(r.colors||'').toUpperCase().replace(/[^WUBRGC]/g,'')||'C';
+  $('#verdict').innerHTML=`<div class="vname"><h2>${esc(r.name||a.commander)}</h2><span class="pips">${cols.split('').map(c=>`<i class="pip ${c}"></i>`).join('')}</span></div>
+  <p class="vsub">${esc(a.commander)} · ${esc(r.archetype||'')} · ${d.count} cards${d.count!==100?' (Commander needs 100)':''}</p>
+  <div class="figs">
+    <div class="fig"><small>Bracket</small><div class="big">${d.b} <span>${BN[d.b]}</span></div><div class="scale">${[1,2,3,4,5].map(i=>`<div class="${i===d.b?'on':''}"><b>${i}</b>${BN[i]}</div>`).join('')}</div></div>
+    <div class="fig"><small>Power</small><div class="big">${pw.toFixed(1)}<span> / 10</span></div><div class="meter"><i style="width:${pw*10}%"></i></div></div>
+    <div class="fig"><small>${d.live?'Deck price':'Estimated price'}</small><div class="big">${money(d.total)}</div><div class="note">${d.live?'Today’s Scryfall prices':'AI estimate'}${d.unknown?`, ${d.unknown} card${d.unknown>1?'s':''} unpriced`:''}.</div></div>
+  </div>
+  <div class="acts"><button class="btn" type="button" id="copySum">Copy summary</button><button class="btn" type="button" id="editList">Edit list and re-check</button><button class="btn" type="button" id="dsToProving">Playtest it</button><button class="btn" type="button" id="dsToForge">Improve it in the builder</button></div>`;
+  const S=[['what','What it does'],['bracket','Bracket'],['combos','Combos'],['makeup','Makeup'],['price','Price'],['verdict2','Strengths'],['upgrades','Upgrades'],['gallery','Gallery'],['cards','All cards'],['ask','Ask']];
+  $('#toc').innerHTML=S.map(([k,t])=>`<a href="#s-${k}">${t}</a>`).join('');
+  const nonland=d.rows.filter(x=>!x.tags.includes('land')&&x.mv!=null);
+  const curve=Array(8).fill(0);nonland.forEach(x=>curve[Math.min(7,x.mv)]+=x.qty);const cm=Math.max(1,...curve);
+  const avg=nonland.length?(nonland.reduce((s,x)=>s+x.mv*x.qty,0)/nonland.reduce((s,x)=>s+x.qty,0)).toFixed(2):'–';
+  const tagCount=t=>d.rows.filter(x=>x.tags.includes(t)).reduce((s,x)=>s+x.qty,0);
+  const priced=[...d.rows].filter(x=>x.price).sort((p,q)=>q.price-p.price).slice(0,10);const pm=priced[0]?.price||1;
+  const ill=[...d.local,...L(r.illegal).filter(x=>!d.local.some(y=>norm(y.name)===norm(x.name||'')))];
+  $('#body').innerHTML=`
+  <section class="sec" id="s-what"><h3>What it does</h3><p>${esc(r.summary)}</p>
+   <div class="steps">${L(r.gameplan).map(g=>`<div class="card"><b>${esc(g.phase)}</b>${esc(g.text)}</div>`).join('')}</div>
+   ${L(r.winCons).length?`<div class="cols">${L(r.winCons).map(w=>`<div class="card"><h4>Win: ${esc(w.name)}</h4><p>${esc(w.how)}</p><div class="chips">${L(w.cards).map(cardChip).join('')}</div></div>`).join('')}</div>`:''}
+   ${r.mulligan?`<p><b>Keepable hand:</b> ${esc(r.mulligan)}</p>`:''}
+   ${L(r.tips).length?`<ul class="reasons">${L(r.tips).map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}
+  </section>
+  <section class="sec" id="s-bracket"><h3>Why Bracket ${d.b}: ${BN[d.b]}</h3>
+   <p><b>Hard rules</b> (from the official bracket rules) put it at Bracket ${d.floor} or higher. <b>Overall feel</b> (speed, consistency, intent) reads as Bracket ${d.ai}. It lands on the higher of the two.</p>
+   <ul class="reasons">${d.why.map(w=>`<li>${esc(w)}</li>`).join('')}${L(r.bracket?.reasons).map(w=>`<li>${esc(w)}</li>`).join('')}</ul>
+   <div class="card"><h4>Game Changers: ${a.gcs.length}</h4>${a.gcs.length?`<div class="chips">${a.gcs.map(cardChip).join('')}</div>`:'<p>None from the official list (53 cards, last changed 9 Feb 2026).</p>'}
+   ${d.mld.length?`<p><span class="tag warn">Mass land denial</span>${d.mld.map(esc).join(', ')}</p>`:''}${d.xt.length?`<p><span class="tag ${r.chainsExtraTurns?'warn':''}">Extra turns</span>${d.xt.map(esc).join(', ')}${r.chainsExtraTurns?' (can chain)':''}</p>`:''}</div>
+   <p style="margin-top:14px"><b>Power ${pw.toFixed(1)}/10.</b></p>
+   <div class="cols"><div class="card"><h4>Pushing power up</h4><ul class="reasons">${L(r.power?.up).map(x=>`<li>${esc(x)}</li>`).join('')||'<li>Nothing major</li>'}</ul></div><div class="card"><h4>Holding it back</h4><ul class="reasons">${L(r.power?.down).map(x=>`<li>${esc(x)}</li>`).join('')||'<li>Nothing major</li>'}</ul></div></div>
+   ${ill.length?`<div class="card" style="border-color:var(--bad);margin-bottom:16px"><h4>Legality problems</h4><ul class="reasons">${ill.map(x=>`<li><b>${esc(x.name)}</b>: ${esc(x.why)}</li>`).join('')}</ul></div>`:''}
+  </section>
+  <section class="sec" id="s-combos"><h3>Combos (${d.combos.length})</h3>
+   ${d.combos.length?`<div class="cols">${d.combos.map(c=>`<div class="card"><p>${c.infinite?'<span class="tag gold">Infinite</span>':'<span class="tag">Game-winning</span>'}${c.cards.length<=2&&c.infinite?'<span class="tag">Two-card</span>':''}${c.early?'<span class="tag warn">Early</span>':''}</p><div class="cpics">${L(c.cards).map(n=>`<a href="${sfOne(n)}" target="_blank" rel="noopener"><span class="cimg" data-card="${esc(n)}" data-size="normal"></span></a>`).join('')}</div><h4>${esc(c.result)}</h4><div class="chips">${L(c.cards).map(cardChip).join('')}</div><p>${esc(c.how)}</p><p><a href="${csb(L(c.cards))}" target="_blank" rel="noopener">Verify on Commander Spellbook ↗</a></p></div>`).join('')}</div>`:'<p>No infinite or game-winning combos found. This deck wins by fair means.</p>'}
+   <p class="hint">Combos are found by AI; use the Commander Spellbook links to confirm each one.</p>
+  </section>
+  <section class="sec" id="s-makeup"><h3>Deck makeup</h3>
+   <div class="bars">${TAGS.map(([t,lab,lo,hi])=>{const v=tagCount(t);const mx=Math.max(hi,v,14)*1.15;return`<div class="br"><span>${lab}</span><span class="t">${hi?`<s style="left:${lo/mx*100}%;width:${(hi-lo)/mx*100}%"></s>`:''}<i style="width:${v/mx*100}%"></i></span><span class="n ${hi&&v<lo?'lo':''}">${v}${hi?` <small>(${lo}–${hi})</small>`:''}</span></div>`}).join('')}</div>
+   <p class="hint">Gold bands show common guidelines for a typical Commander deck. Red counts are below the usual range.</p>
+   <h4 style="margin:18px 0 8px">Mana curve · average mana value ${avg}</h4>
+   <div class="curve">${curve.map(v=>`<div><b>${v||''}</b><span style="height:${v/cm*85}%"></span></div>`).join('')}</div>
+   <div class="axis">${['0','1','2','3','4','5','6','7+'].map(x=>`<span>${x}</span>`).join('')}</div>
+  </section>
+  <section class="sec" id="s-price"><h3>Price: about ${money(d.total)}</h3>
+   <div class="bars">${priced.map(x=>`<div class="br"><a href="${sfOne(x.name)}" target="_blank" rel="noopener">${esc(x.name)}</a><span class="t"><i style="width:${x.price/pm*100}%"></i></span><span class="n">${money(x.price*x.qty)}</span></div>`).join('')}</div>
+   <p><b>Live prices on Scryfall:</b> ${chunk(d.rows.map(x=>x.name),30).map((p,k,all)=>`<a href="${sfMany(p,'checklist')}" target="_blank" rel="noopener">${all.length>1?'Part '+(k+1):'Whole deck'} ↗</a>`).join(' · ')}</p>
+   ${L(r.budget).length?`<h4 style="margin:16px 0 8px">Budget swaps</h4><div class="scroll"><table class="stack"><thead><tr><th>Replace</th><th>With</th><th class="num">Saves about</th><th>Why</th></tr></thead><tbody>${L(r.budget).map(b=>`<tr><td><a href="${sfOne(b.card)}" target="_blank" rel="noopener">${esc(b.card)}</a></td><td><a href="${sfOne(b.swap)}" target="_blank" rel="noopener">${esc(b.swap)}</a></td><td class="num">${isFinite(+b.save)?money(+b.save):''}</td><td>${esc(b.why)}</td></tr>`).join('')}</tbody></table></div>`:''}
+   <p class="hint">${d.live?'Prices are today’s lowest normal-printing prices from Scryfall (TCGplayer market).':'Prices are AI estimates because Scryfall couldn’t be reached; the links show today’s prices.'}</p>
+  </section>
+  <section class="sec" id="s-verdict2"><h3>Strengths and weaknesses</h3>
+   <div class="cols"><div class="card"><h4>Strengths</h4><ul class="reasons">${L(r.strengths).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div><div class="card"><h4>Weaknesses</h4><ul class="reasons">${L(r.weaknesses).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>
+   <div class="card"><h4>Salt: ${(+r.salt?.score||0).toFixed(1)} / 4</h4><p>${esc(r.salt?.note||'How annoying it feels to play against.')}</p><div class="chips">${L(r.salt?.cards).map(cardChip).join('')}</div></div></div>
+  </section>
+  <section class="sec" id="s-upgrades"><h3>Suggested upgrades</h3>
+   <div class="scroll"><table class="stack"><thead><tr><th>Add</th><th>Cut</th><th>Why</th></tr></thead><tbody>${L(r.upgrades).map(u=>`<tr><td><a href="${sfOne(u.add)}" target="_blank" rel="noopener">${esc(u.add)}</a>${GCS.has(norm(u.add))?' <span class="tag gold">GC</span>':''}</td><td>${esc(u.cut)}</td><td>${esc(u.why)}</td></tr>`).join('')}</tbody></table></div>
+  </section>
+  <section class="sec" id="s-gallery"><h3>Deck gallery</h3><div class="gal">${[...d.rows].sort((p,q)=>TORD.indexOf(p.type)-TORD.indexOf(q.type)||(p.mv??0)-(q.mv??0)||p.name.localeCompare(q.name)).map(x=>`<a class="gi" href="${sfOne(x.name)}" target="_blank" rel="noopener"><span class="cimg" data-card="${esc(x.name)}" data-size="normal">${esc(x.name)}</span>${x.qty>1?`<b>×${x.qty}</b>`:''}${x.gc?'<i>GC</i>':''}</a>`).join('')}</div><p class="hint">Tap any card for a closer look.</p></section>
+  <section class="sec" id="s-cards"><h3>All cards</h3><div class="scroll" id="tbl"></div>
+   </section>
+  <section class="sec" id="s-ask"><h3>Ask about this deck</h3>
+   <form class="qa" id="qaForm"><input id="qaIn" placeholder="e.g. How do I beat a board wipe? What should I cut for Smothering Tithe?" aria-label="Your question"><button class="btn primary" type="submit" id="qaBtn">Ask</button></form>
+   <div id="qaLog"></div></section>
+  <p class="foot">Game Changers and bracket rules are checked against the official list (last changed 9 Feb 2026). Combos, prices, tags and power are AI judgements; verify anything important with the links.${a.truncated?' This analysis was cut short; re-check for a complete card table.':''}</p>`;
+  renderTable(d);renderQA();renderSaved();R.scrollTo(0,0);
+}
+function renderTable(d){
+  d=d||derive(cur);
+  const rows=[...d.rows].sort((p,q)=>{const k=sortBy.k;const A=p[k]??-1,B=q[k]??-1;return(typeof A==='string'?A.localeCompare(B):A-B)*sortBy.d});
+  const th=(k,t,c='')=>`<th class="${c}"><button type="button" data-k="${k}">${t}${sortBy.k===k?(sortBy.d>0?' ↑':' ↓'):''}</button></th>`;
+  $('#tbl').innerHTML=`<table class="stack"><thead><tr>${th('qty','Qty','num')}${th('name','Card')}${th('type','Type')}${th('mv','MV','num')}${th('price','Price','num')}<th>Roles</th></tr></thead><tbody>${rows.map(x=>`<tr><td class="num">${x.qty}</td><td><a href="${sfOne(x.name)}" target="_blank" rel="noopener">${esc(x.name)}</a>${x.gc?' <span class="tag gold">GC</span>':''}</td><td>${esc(x.type)}</td><td class="num">${x.mv??''}</td><td class="num">${x.price==null?'?':money(x.price*x.qty)}</td><td>${esc(x.tags.join(', '))}</td></tr>`).join('')}</tbody></table>`;
+}
+function fmt(t){let h='',ul=false;for(const l of String(t).split('\n')){const m=l.match(/^\s*[-•*]\s+(.*)/);if(m){if(!ul){h+='<ul class="reasons">';ul=true}h+='<li>'+esc(m[1])+'</li>'}else{if(ul){h+='</ul>';ul=false}if(l.trim())h+='<p>'+esc(l)+'</p>'}}return h+(ul?'</ul>':'')}
+function renderQA(){$('#qaLog').innerHTML=[...cur.qa].reverse().map(q=>`<div class="ans"><b>${esc(q.q)}</b>${fmt(q.a)}</div>`).join('')}
+async function ask(q){
+  q=q.trim();if(!q||busy||!sample)return;
+  busy=true;$('#qaBtn').disabled=true;$('#qaBtn').textContent='Thinking…';
+  const r=cur.r;
+  const ctx=`You are an expert Commander (EDH) deck coach. The player is asking about their deck. Answer in under 200 words, plain text, "- " for bullets, no markdown. Use exact card names.
+
+Commander: ${cur.commander}
+Decklist:
+${cur.list.map(c=>c.qty+' '+c.name).join('\n')}
+Your earlier analysis: ${r.summary} Bracket ${derive(cur).b}. Combos: ${L(r.combos).map(c=>L(c.cards).join(' + ')+' = '+c.result).join('; ')||'none'}.
+${cur.qa.slice(-4).map(x=>'Earlier question: '+x.q+'\nYour answer: '+x.a).join('\n')}
+
+Question: ${q}`;
+  try{const res=await sample(ctx,{modelTier:'complex',cache:false});cur.qa.push({q,a:(res.text||'').trim()});cur.updated=Date.now();persist();renderQA();$('#qaIn').value=''}
+  catch(e){toast(e?.code==='rate_limited'?'The AI is busy. Try again in a minute.':'Couldn’t get an answer. Try again.')}
+  finally{busy=false;$('#qaBtn').disabled=false;$('#qaBtn').textContent='Ask'}
+}
+
+/* ---------- saving ---------- */
+function persist(){
+  saved[cur.id]=JSON.parse(JSON.stringify(cur));renderSaved();
+  try{localStorage.setItem(LS,JSON.stringify(saved))}catch(e){}
+  if(db&&userId){const doc=saved[cur.id];saveQ=saveQ.then(()=>db.collection('data/users/'+userId+'/lists/scope').doc(doc.id).set(doc)).catch(()=>{})}
+}
+function renderSaved(){
+  const list=Object.values(saved).filter(x=>x&&x.id&&x.r).sort((p,q)=>q.updated-p.updated);
+  $('#saved').innerHTML=`<option value="">${list.length?'Past analyses ('+list.length+')':'Past analyses'}</option>`+list.map(x=>`<option value="${esc(x.id)}" ${cur&&x.id===cur.id?'selected':''}>${esc((x.r.name||x.commander)+' · '+x.commander)}</option>`).join('');
+}
+function toast(t){const T=$('#toast');T.textContent=t;T.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>T.classList.remove('on'),2600)}
+function showInput(){$('#report').classList.remove('on');$('#inputView').style.display='';R.scrollTo(0,0)}
+
+/* ---------- events ---------- */
+$('#list').addEventListener('input',refreshParse);
+$('#file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;if(f.size>500000){$('#err').textContent='That file is too large to be a decklist.';return}$('#list').value=await f.text();refreshParse();e.target.value=''});
+$('#go').addEventListener('click',analyze);
+$('#newBtn').addEventListener('click',()=>{cur=null;$('#list').value='';refreshParse();renderSaved();showInput();$('#list').focus()});
+$('#saved').addEventListener('change',e=>{const v=e.target.value;if(v&&saved[v]){cur=JSON.parse(JSON.stringify(saved[v]));cur.qa=cur.qa||[];renderReport()}});
+R.addEventListener('click',async e=>{
+  const b=e.target.closest('#tbl th button');
+  if(b){const k=b.dataset.k;sortBy=sortBy.k===k?{k,d:-sortBy.d}:{k,d:k==='name'||k==='type'?1:-1};renderTable();return}
+  if(e.target.id==='dsToProving'){MTG.send('proving',scopePayload());return}
+  if(e.target.id==='dsToForge'){const p=scopePayload();const up=L(cur.r.upgrades);if(up.length)p.note='Apply these upgrades from the analysis, keeping the deck at 100 cards:\n'+up.map(u=>`- Add ${u.add}, cut ${u.cut} (${u.why})`).join('\n');MTG.send('forge',p);return}
+  if(e.target.id==='editList'){$('#list').value=cur.list.map(c=>c.qty+' '+c.name).join('\n');refreshParse();showInput();return}
+  if(e.target.id==='copySum'){
+    const d=derive(cur),r=cur.r;
+    const t=`${r.name||cur.commander} (${cur.commander})\nBracket ${d.b} ${BN[d.b]} · Power ${(+r.power?.score||0).toFixed(1)}/10 · ~${money(d.total)}\n${r.summary||''}\nGame Changers: ${cur.gcs.join(', ')||'none'}\nCombos: ${d.combos.map(c=>L(c.cards).join(' + ')+' → '+c.result).join('; ')||'none'}`;
+    try{await navigator.clipboard.writeText(t);toast('Summary copied.')}catch(err){toast('Couldn’t copy here. Try opening the page in its own tab.')}
+  }
+});
+R.addEventListener('submit',e=>{if(e.target.id==='qaForm'){e.preventDefault();ask($('#qaIn').value)}});
+
+/* ---------- hand-offs between tabs ---------- */
+function scopePayload(){
+  const d=derive(cur),cn=cur.commander.split(' + ').map(norm);
+  const cmdRow=d.rows.find(x=>cn.includes(norm(x.name)));
+  return{from:'Deckscope',name:cur.r.name||'',commander:cur.commander,cmdMv:cmdRow?.mv||0,colors:cur.r.colors||'',cards:d.rows.filter(x=>!cn.includes(norm(x.name))).map(x=>({name:x.name,qty:x.qty,type:x.type,mv:x.mv,role:(x.tags||[]).join(', ')}))};
+}
+MTG.on('scope',p=>{
+  if(busy){toast('An analysis is already running.');return}
+  $('#list').value=MTG.text(p);refreshParse();
+  const o=[...$('#cmdSel').options].find(x=>x.value===p.commander);if(o)$('#cmdSel').value=p.commander;
+  cur=null;renderSaved();showInput();
+  if(p.auto)analyze();
+});
+
+/* ---------- boot ---------- */
+try{const v=JSON.parse(localStorage.getItem(LS)||'{}');if(v&&typeof v==='object')saved=v}catch(e){}
+renderSaved();
+(async()=>{
+  try{sample=await claude.use('sample')}catch(e){sample=null}
+  try{db=await claude.use('db');const user=await claude.use('user');
+    if(db&&user){userId=await user.id();const snap=await db.collection('data/users/'+userId+'/lists/scope').get();
+      snap.docs.forEach(s=>{const v=s.data();if(v&&v.id&&v.r&&(!saved[v.id]||(saved[v.id].updated||0)<(v.updated||0)))saved[v.id]=JSON.parse(JSON.stringify(v))});renderSaved()}}catch(e){}
+})();
+}
+</script>
+<script>
+{
+const R=document.getElementById('app-proving');const $=s=>R.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const L=a=>Array.isArray(a)?a:[];
+const norm=n=>String(n).toLowerCase().replace(/[’‘`]/g,"'").split(' // ')[0].trim();
+const BASICS=new Set(['plains','island','swamp','mountain','forest','wastes','snow-covered plains','snow-covered island','snow-covered swamp','snow-covered mountain','snow-covered forest']);
+const BN=['','Exhibition','Core','Upgraded','Optimized','cEDH'];
+const LS='proving.v1';
+const OPT={table:{label:'Table',v:['1 vs 1','4-player pod'],d:'1 vs 1'},power:{label:'Opponent power',v:['Match my deck','1 Exhibition','2 Core','3 Upgraded','4 Optimized','5 cEDH'],d:'Match my deck'},style:{label:'Opponent style',v:['Mixed','Aggro','Midrange','Control','Combo','Stax'],d:'Mixed'},games:{label:'Games',v:['1','3','5'],d:'3'},watch:{label:'Watching',v:['Watch games live','Results only'],d:'Watch games live'}};
+let pick=Object.fromEntries(Object.entries(OPT).map(([k,o])=>[k,o.d]));
+let sample=null,db=null,userId=null,busy=false,ctrl=null,saved={},run=null,parsed={cards:[],commanders:[]},saveQ=Promise.resolve(),toastT;
+const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+
+/* ---------- parsing ---------- */
+function cleanName(s){return s.replace(/\s+\*[A-Z]\*\s*/g,' ').replace(/\s+#.*$/,'').replace(/\s+\^.*$/,'').replace(/\s+\[[^\]]*\]\s*/g,' ').replace(/\s+\([A-Za-z0-9]{2,6}\)(\s+[A-Za-z0-9★-]+)?\s*$/,'').replace(/\s+\/\/?\s+/g,' // ').trim()}
+function parseList(text){
+  const out=[],cmds=[];let sec='main';
+  if(/<Cards\s/i.test(text)){for(const m of text.matchAll(/<Cards[^>]*Quantity="(\d+)"[^>]*Sideboard="(true|false)"[^>]*Name="([^"]+)"/gi))(m[2]==='true'?cmds:out).push({qty:+m[1],name:cleanName(m[3])});return{cards:out,commanders:cmds}}
+  const lines=text.split(/\r?\n/);let csv=null;
+  if(/^"?(count|quantity|qty)"?\s*,/i.test(lines[0]||'')){const h=lines[0].split(',').map(x=>x.replace(/"/g,'').trim().toLowerCase());csv={q:h.findIndex(x=>/count|quantity|qty/.test(x)),n:h.findIndex(x=>x==='name'||x==='card name'||x==='card')};lines.shift()}
+  for(const raw of lines){
+    const l=raw.trim();if(!l)continue;
+    if(csv){const cells=l.match(/("([^"]|"")*"|[^,]*)(,|$)/g).map(x=>x.replace(/,$/,'').replace(/^"|"$/g,'').replace(/""/g,'"'));if(cells[csv.n])out.push({qty:parseInt(cells[csv.q])||1,name:cleanName(cells[csv.n])});continue}
+    const h=l.replace(/^\/\/\s*/,'').replace(/:$/,'').toLowerCase();
+    if(/^(commanders?|command zone)(\s*\(\d+\))?$/.test(h)){sec='cmd';continue}
+    if(/^(deck|main ?deck|mainboard|main|companion|creatures?|instants?|sorcery|sorceries|artifacts?|enchantments?|planeswalkers?|lands?|battles?|other)(\s*\(\d+\))?$/.test(h)){sec='main';continue}
+    if(/^(sideboard|maybeboard|considering|tokens?|maybe)(\s*\(\d+\))?$/.test(h)){sec='skip';continue}
+    if(l.startsWith('//')||l.startsWith('#')||/^SB:/i.test(l))continue;
+    const m=l.match(/^(\d+)\s*x?\s+(.+)$/i);const it=m?{qty:+m[1],name:cleanName(m[2])}:{qty:1,name:cleanName(l)};
+    if(!it.name||sec==='skip')continue;(sec==='cmd'?cmds:out).push(it);
+  }
+  const merged=[],idx={};for(const c of out){const k=norm(c.name);if(idx[k]!=null)merged[idx[k]].qty+=c.qty;else{idx[k]=merged.length;merged.push({...c})}}
+  return{cards:merged,commanders:cmds};
+}
+function refreshParse(){
+  parsed=parseList($('#list').value);
+  const all=[...parsed.commanders,...parsed.cards],n=all.reduce((a,c)=>a+c.qty,0),sel=$('#cmdSel');
+  if(!all.length){sel.innerHTML='<option value="">Paste a list first</option>';$('#parseInfo').textContent='Works with exports from Moxfield, Archidekt, MTGO, Arena, Deckforge or Deckscope.';return}
+  const prev=sel.value,def=parsed.commanders.length?parsed.commanders.map(c=>c.name).join(' + '):parsed.cards[0].name;
+  const opts=[...new Set([def,...parsed.cards.filter(c=>c.qty===1&&!BASICS.has(norm(c.name))).map(c=>c.name)])];
+  sel.innerHTML=opts.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join('');if(prev&&opts.includes(prev))sel.value=prev;
+  $('#parseInfo').textContent=`Found ${n} cards (${all.length} different).${n!==100?' Commander decks have 100; it will still play what you gave it.':''}`;
+}
+function renderOpts(){$('#opts').innerHTML=Object.entries(OPT).map(([k,o])=>`<div class="grp"><b>${o.label}</b><div class="chips">${o.v.map(v=>`<button type="button" class="chip" data-k="${k}" data-v="${esc(v)}" aria-pressed="${pick[k]===v}">${esc(v)}</button>`).join('')}</div></div>`).join('')}
+
+/* ---------- AI helpers ---------- */
+function parseJSON(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<=a)return null;try{return JSON.parse(t.slice(a,b+1))}catch(e){return null}}
+async function ask(p,tries=2,onText,onRetry){
+  for(let i=0;i<tries;i++){
+    if(i&&onRetry)onRetry();
+    const res=await sample(p,{modelTier:'complex',cache:false,signal:ctrl.signal,...(onText?{onText:({text})=>onText(text)}:{})});
+    const j=parseJSON(res.text||'');if(j)return j;
+  }
+  throw{code:'parse'};
+}
+const deckText=r=>r.list.map(c=>c.qty+' '+c.name).join('\n');
+
+/* ---------- step 1: read the deck ---------- */
+async function readDeck(r){
+  const j=await ask(`You are a Magic: The Gathering rules expert. For every card in this Commander deck, give its data.
+Commander: ${r.commander}
+${deckText(r)}
+
+Return ONLY JSON: {"bracket":1-5 (your honest estimate of this deck's Commander bracket),"cards":[["Card Name",manaValue,"Land|Creature|Instant|Sorcery|Artifact|Enchantment|Planeswalker|Battle",mana,["tags"]]]}
+"mana" = how much extra mana per turn the card gives once it is on the battlefield or resolved (Llanowar Elves 1, Sol Ring 2, Cultivate 1, Arcane Signet 1, lands 0, everything else 0). Tags any of: ramp, draw, removal, wipe, counter, protection, tutor, wincon, engine. Include the commander and every card exactly once.`);
+  const info={};L(j.cards).forEach(c=>{if(Array.isArray(c)&&c[0])info[norm(c[0])]={mv:Math.max(0,parseInt(c[1])||0),type:String(c[2]||''),mana:Math.max(0,Math.min(5,parseInt(c[3])||0)),tags:L(c[4]).map(String)}});
+  try{await Scry.get([...r.commander.split(' + '),...r.list.map(c=>c.name)])}catch(x){}
+  [...r.commander.split(' + ').map(n=>({name:n})),...r.list].forEach(c=>{const s=Scry.info(c.name);if(!s)return;const k=norm(c.name);info[k]=info[k]||{mana:0,tags:[]};info[k].mv=Math.round(s.mv);info[k].type=Scry.mainType(s.type)});
+  r.info=info;r.bracket=Math.min(5,Math.max(1,parseInt(j.bracket)||3));
+}
+const inf=(r,n)=>r.info[norm(n)]||{mv:BASICS.has(norm(n))?0:3,type:BASICS.has(norm(n))?'Land':'',mana:0,tags:[]};
+const isLand=(r,n)=>/land/i.test(inf(r,n).type);
+
+/* ---------- step 2: goldfish ---------- */
+function library(r){const lib=[];r.list.forEach(c=>{for(let i=0;i<c.qty;i++)lib.push(c.name)});return lib}
+function mulligan(r,lib){
+  let deck=shuffle(lib),mulls=0,hand;
+  while(true){hand=deck.slice(0,7);const lands=hand.filter(n=>isLand(r,n)).length;if((lands>=2&&lands<=5)||mulls>=2)break;mulls++;deck=shuffle(lib)}
+  const rest=deck.slice(7),bottom=[];
+  for(let k=0;k<Math.max(0,mulls-1);k++){
+    const lands=hand.filter(n=>isLand(r,n)).length;
+    const pool=hand.map((n,i)=>[n,i]).filter(([n])=>lands>3?isLand(r,n):!isLand(r,n));
+    const pickOne=(pool.length?pool:hand.map((n,i)=>[n,i])).sort((a,b)=>inf(r,b[0]).mv-inf(r,a[0]).mv)[0];
+    bottom.push(hand.splice(pickOne[1],1)[0]);
+  }
+  return{hand,draws:rest,bottom,mulls};
+}
+function goldfish(r,N=2000){
+  const lib=library(r),T=8,cmdMV=r.commander.split(' + ').map(n=>inf(r,n).mv);
+  const st={mull:[0,0,0],land:Array(T).fill(0),mana:Array(T).fill(0),spells:Array(T).fill(0),cmd:Array(T+1).fill(0),screw:0,flood:0,stuck:{}};
+  for(let g=0;g<N;g++){
+    const{hand:h0,draws,mulls}=mulligan(r,lib);st.mull[mulls]++;
+    const hand=[...h0];let di=0,lands=0,rocks=0,cmdDone=cmdMV.map(()=>false),cmdTurn=T;
+    for(let t=0;t<T;t++){
+      if(t>0)hand.push(draws[di++]);
+      const li=hand.findIndex(n=>isLand(r,n));if(li>=0){hand.splice(li,1);lands++}
+      let mana=lands+rocks;st.mana[t]+=mana;if(lands>=t+1)st.land[t]++;
+      let cast=0;
+      const ramp=hand.filter(n=>!isLand(r,n)&&inf(r,n).mana>0).sort((a,b)=>inf(r,a).mv-inf(r,b).mv);
+      for(const n of ramp){const c=inf(r,n);if(c.mv<=mana){mana-=c.mv;hand.splice(hand.indexOf(n),1);rocks+=c.mana;cast++;if(c.mv===0)mana+=c.mana}}
+      cmdMV.forEach((mv,i)=>{if(!cmdDone[i]&&mv<=mana){mana-=mv;cmdDone[i]=true;cast++;if(cmdDone.every(Boolean)&&cmdTurn===T)cmdTurn=t}});
+      let go=true;while(go){go=false;const opts=hand.filter(n=>!isLand(r,n)&&inf(r,n).mv<=mana).sort((a,b)=>inf(r,b).mv-inf(r,a).mv);if(opts.length){const n=opts[0];mana-=inf(r,n).mv;hand.splice(hand.indexOf(n),1);cast++;go=true}}
+      st.spells[t]+=cast;
+    }
+    st.cmd[cmdTurn]++;
+    if(lands<4)st.screw++;if(lands>=8&&hand.length<=1)st.flood++;
+    hand.filter(n=>!isLand(r,n)).forEach(n=>st.stuck[n]=(st.stuck[n]||0)+1);
+  }
+  const pct=v=>Math.round(v/N*100);
+  const cum=[];let acc=0;st.cmd.forEach((v,i)=>{acc+=v;cum[i]=pct(acc)});
+  const lands=r.list.filter(c=>isLand(r,c.name)).reduce((a,c)=>a+c.qty,0);
+  const ramp=r.list.filter(c=>!isLand(r,c.name)&&inf(r,c.name).mana>0).reduce((a,c)=>a+c.qty,0);
+  const nl=r.list.filter(c=>!isLand(r,c.name));const avg=nl.length?nl.reduce((a,c)=>a+inf(r,c.name).mv*c.qty,0)/nl.reduce((a,c)=>a+c.qty,0):0;
+  r.gold={N,keep7:pct(st.mull[0]),mull1:pct(st.mull[1]),mull2:pct(st.mull[2]),land:st.land.map(pct),mana:st.mana.map(v=>+(v/N).toFixed(1)),spells:st.spells.map(v=>+(v/N).toFixed(1)),cmdBy:cum,cmdMV:cmdMV.reduce((a,b)=>a+b,0),screw:pct(st.screw),flood:pct(st.flood),stuck:Object.entries(st.stuck).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([n,v])=>[n,pct(v)]),lands,ramp,avg:+avg.toFixed(2)};
+}
+
+/* ---------- live viewer ---------- */
+let live=true,replaying=false;
+const SPD={slow:4200,normal:2400,fast:900};
+let speed='normal';try{speed=localStorage.getItem('proving.speed')||'normal'}catch(e){}
+const V={q:[],idx:0,gen:false,opps:null,game:null,meta:null,paused:false,skip:false,loopP:null,prev:{you:[],opp:[]},life:{you:40,opp:[]},total:1};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function wait(ms){let t=0;while(t<ms){if(V.skip||ctrl?.signal.aborted&&!replaying)return;if(!V.paused)t+=100;await sleep(100)}}
+function extractTurns(text){
+  const i=text.indexOf('"turns"');if(i<0)return[];const j=text.indexOf('[',i);if(j<0)return[];
+  const out=[];let d=0,s=-1,str=false,e=false;
+  for(let k=j+1;k<text.length;k++){const c=text[k];
+    if(str){if(e)e=false;else if(c==='\\')e=true;else if(c==='"')str=false;continue}
+    if(c==='"'){str=true;continue}
+    if(c==='{'){if(d===0)s=k;d++}else if(c==='}'){d--;if(d===0&&s>=0){try{out.push(JSON.parse(text.slice(s,k+1)))}catch(x){}s=-1}}else if(c===']'&&d===0)break}
+  return out;
+}
+function extractOpps(text){const m=text.match(/"opponents"\s*:\s*(\[[\s\S]*?\])\s*,\s*"turns"/);if(!m)return null;try{return JSON.parse(m[1])}catch(e){return null}}
+function showArena(){$('#setup').style.display='none';$('#res').classList.remove('on');$('#arena').classList.add('on');R.scrollTo(0,0)}
+function hideArena(){$('#arena').classList.remove('on')}
+function spdBtns(){R.querySelectorAll('.spd').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===speed));$('#pause').textContent=V.paused?'Resume':'Pause';$('#pause').setAttribute('aria-pressed',V.paused)}
+function viewerReset(){V.q=[];V.idx=0;V.opps=null;V.prev={you:[],opp:[]};V.life={you:40,opp:V.meta?.pod?[40,40,40]:[40]};$('#alog').innerHTML='';$('#endBox').innerHTML='';$('#youBd').innerHTML='';$('#youLife').textContent='40';renderOppZones();caption('','Shuffling up and drawing opening hands…',null,true)}
+function viewerStart(meta){
+  V.meta=meta;V.gen=false;V.game=null;V.skip=false;V.paused=false;viewerReset();showArena();
+  $('#aTitle').textContent=`Game ${meta.n}${replaying?'':' of '+V.total}`;
+  $('#aSub').textContent=`vs a Bracket ${meta.ob} ${meta.style} deck · you go ${meta.first?'first':'later'}${meta.mulls?` · ${meta.mulls} mulligan${meta.mulls>1?'s':''}`:''}`;
+  $('#aStop').hidden=replaying;$('#aBack').hidden=!replaying;spdBtns();
+  addLog(`<b>Opening hand:</b> ${esc(meta.hand.join(', '))}<span class="hand">${meta.hand.map(n=>`<span class="cimg" data-card="${esc(n)}" data-size="small"></span>`).join('')}</span>`);
+  if(!V.loopP)V.loopP=loop();
+}
+function viewerOpps(o){V.opps=L(o);renderOppZones();$('#aSub').textContent=`vs ${V.opps.map(x=>x.commander+' ('+x.style+')').join(', ')} · you go ${V.meta.first?'first':'later'}${V.meta.mulls?` · ${V.meta.mulls} mulligan${V.meta.mulls>1?'s':''}`:''}`}
+function renderOppZones(){
+  const n=V.meta?.pod?3:1;
+  $('#oppZones').innerHTML=Array.from({length:n},(_,k)=>`<div class="zone" id="oz${k}"><div class="lb"><small>${esc(V.opps?.[k]?.commander||'Opponent'+(n>1?' '+(k+1):''))}</small><b id="ol${k}">${V.life.opp[k]??40}</b></div><div class="bd" id="ob${k}"></div></div>`).join('');
+}
+function caption(who,what,drew,wait){$('#cap').innerHTML=`<div>${who?`<div class="who">${esc(who)}</div>`:''}<div class="what">${esc(what)}</div>${drew?`<div class="drew">Drew ${esc(drew)}</div><div class="drewc">${String(drew).split(/\s*[,;]\s*|\s+and\s+/).filter(Boolean).slice(0,3).map(n=>`<span class="cimg" data-card="${esc(n)}" data-size="small"></span>`).join('')}</div>`:''}${wait?'<div class="dots" style="margin-top:8px"><i></i><i></i><i></i></div>':''}</div>`}
+function viewerStatus(t){caption('',t,null,true)}
+function addLog(h){const A=$('#alog');A.insertAdjacentHTML('beforeend',`<div>${h}</div>`);A.scrollTop=A.scrollHeight}
+function paintBoard(el,list,prev,cls){el.innerHTML=L(list).map(n=>`<span class="tl cimg ${cls} ${prev.includes(String(n))?'':'new'}" data-card="${esc(n)}" data-size="small" title="${esc(n)}">${esc(n)}</span>`).join('');Scry.hydrate(el)}
+function setLife(el,v){const b=$(el);if(!b)return;const old=+b.textContent;b.textContent=v;b.classList.remove('hit','heal');if(v<old)b.classList.add('hit');else if(v>old)b.classList.add('heal')}
+function showYou(t){
+  caption(`Turn ${t.t} · You`,t.you||'No action.',t.drew);
+  $('#youZone').classList.add('act');R.querySelectorAll('#oppZones .zone').forEach(z=>z.classList.remove('act'));
+  const yb=L(t.board?.you).map(String);paintBoard($('#youBd'),yb,V.prev.you,'');V.prev.you=yb;
+}
+function showOpp(t){
+  caption(`Turn ${t.t} · ${V.meta.pod?'Opponents':(V.opps?.[0]?.commander||'Opponent')}`,t.opp||'No action.');
+  $('#youZone').classList.remove('act');R.querySelectorAll('#oppZones .zone').forEach(z=>z.classList.add('act'));
+  L(t.board?.opp).forEach((b,k)=>{const el=$('#ob'+k);if(!el)return;const list=L(b).map(String);paintBoard(el,list,V.prev.opp[k]||[],'op');V.prev.opp[k]=list});
+}
+function showLife(t){setLife('#youLife',+t.life?.you||0);L(t.life?.opp).forEach((v,k)=>setLife('#ol'+k,+v||0))}
+async function loop(){
+  while(true){
+    if(!$('#arena').classList.contains('on')){V.loopP=null;return}
+    if(V.idx<V.q.length&&!V.paused){
+      const t=V.q[V.idx];const yf=V.meta.first;
+      if(V.skip){showYou(t);showOpp(t);showLife(t)}
+      else if(yf){showYou(t);await wait(SPD[speed]);showOpp(t);showLife(t);await wait(SPD[speed])}
+      else{showOpp(t);await wait(SPD[speed]);showYou(t);showLife(t);await wait(SPD[speed])}
+      addLog(`<b>Turn ${esc(t.t)}.</b> ${t.drew?'Drew '+esc(t.drew)+'. ':''}${esc(t.you)} <b>Them:</b> ${esc(t.opp)} <b>Life</b> ${esc(t.life?.you)} / ${esc(L(t.life?.opp).join(', '))}`);
+      V.idx++;
+    }else if(V.gen&&V.idx>=V.q.length){V.loopP=null;return}
+    else{if(!V.paused)caption('',V.q.length?`Turn ${V.q.length+1} is being played…`:'Shuffling up and drawing opening hands…',null,true);await sleep(200)}
+  }
+}
+function viewerFinish(g){
+  V.game=g;const t=L(g.turns);
+  if(t.length>V.q.length)for(let k=V.q.length;k<t.length;k++)V.q.push(t[k]);
+  if(!V.opps&&g.opponents)viewerOpps(g.opponents);
+  V.gen=true;
+}
+async function viewerDrain(){
+  if(V.loopP)await V.loopP;
+  const g=V.game;if(!g)return;
+  const c=g.winner==='you'?'':g.winner==='opponent'?'l':'n';
+  $('#cap').innerHTML='';$('#youZone').classList.remove('act');R.querySelectorAll('#oppZones .zone').forEach(z=>z.classList.remove('act'));
+  $('#endBox').innerHTML=`<div class="end ${c}"><h3>${g.winner==='you'?'You win':g.winner==='opponent'?'You lose':'No winner'}${g.winTurn?' on turn '+esc(g.winTurn):''}</h3><p>${esc(g.ending)}</p></div>`;
+  V.skip=false;
+  if(!replaying)await wait(3500);
+}
+function replay(i){
+  const g=run.games[i];if(!g||busy)return;
+  replaying=true;live=true;V.total=run.games.length;
+  viewerStart({n:g.n,first:g.first,hand:L(g.hand),mulls:g.mulls||0,pod:L(g.opponents).length>1,style:g.style||'',ob:g.ob||run.bracket});
+  viewerOpps(g.opponents||[]);viewerFinish(g);viewerDrain();
+}
+
+/* ---------- step 3: games ---------- */
+async function playGame(r,i){
+  const{hand,draws,bottom,mulls}=mulligan(r,library(r));
+  const first=rnd(2)===0;const pod=r.opts.table==='4-player pod';
+  const ob=r.opts.power==='Match my deck'?r.bracket:parseInt(r.opts.power);
+  const style=r.opts.style==='Mixed'?['Aggro','Midrange','Control','Combo','Value'][rnd(5)]:r.opts.style;
+  if(live)viewerStart({n:i+1,first,hand,mulls,pod,style,ob,commander:r.commander});
+  const g=await ask(`You are simulating a game of Magic: The Gathering Commander as a strong, rules-accurate player piloting every deck. Play a realistic game and report it.
+
+YOUR DECK (the player's) — Commander: ${r.commander}
+${deckText(r)}
+
+THE PLAYER'S REAL SHUFFLED CARDS (use them exactly, in order; never use a card from their deck that has not been drawn, except the commander from the command zone):
+Opening hand after ${mulls} mulligan${mulls===1?'':'s'}: ${hand.join('; ')}${bottom.length?`\nPut on the bottom: ${bottom.join('; ')}`:''}
+Draws, in order, one per draw step (plus any extra draws, continuing down this list): ${draws.slice(0,40).map((n,k)=>(k+1)+'. '+n).join(' | ')}
+
+OPPONENT${pod?'S: three opponents':''}: ${pod?`three different decks around Bracket ${ob} (${BN[ob]}), one of them ${style}`:`a Bracket ${ob} (${BN[ob]}) ${style} Commander deck`}. Choose a real, fitting commander and realistic real cards for ${pod?'each':'it'}; draw for ${pod?'them':'it'} realistically.
+Turn order: the player goes ${first?'first':pod?'third':'second'}. ${pod?'In multiplayer nobody skips their first draw.':'The player going first skips their first draw.'}
+
+Rules: track lands, mana, life (40 each), commander damage (21), combat, removal and counters properly. Both sides make good decisions, including interaction against each other. Play until someone wins (or, in a pod, until the player wins or is eliminated). If nobody has won by the end of turn 14, stop and set winner "none". Count a "turn" as one full round.
+
+Return ONLY JSON, no code fences:
+{"opponents":[{"commander":"...","style":"..."}],"turns":[{"t":1,"drew":"card(s) the player drew this turn, or empty","you":"what the player did, under 30 words","opp":"what the opponent(s) did, under 35 words","life":{"you":40,"opp":[40${pod?',40,40':''}]},"board":{"you":["the player's permanents on the battlefield at end of this round, lands summarised as e.g. '5 lands', max 10, most important first"],"opp":[[${pod?'"opponent 1 permanents"],["opponent 2"],["opponent 3"':'"opponent permanents, same style, max 8"'}]]}}],
+Write "opponents" first and then each turn in order, so the game can be shown live as you write it."winner":"you|opponent|none","winTurn":7,"ending":"1-2 sentences on how it ended","mvp":["player's cards that mattered most"],"stuck":["player's cards that were drawn but stuck or useless"],"missing":["what the player's deck needed and lacked"],"keyMoments":["2-4 turning points"],"grade":"A-F for how the player's deck performed"}`,2,
+  text=>{if(!live)return;if(!V.opps){const o=extractOpps(text);if(o)viewerOpps(o)}const t=extractTurns(text);for(let k=V.q.length;k<t.length;k++)V.q.push(t[k])},
+  ()=>{if(live)viewerReset()});
+  g.first=first;g.mulls=mulls;g.hand=hand;g.style=style;g.ob=ob;g.n=i+1;
+  return g;
+}
+
+/* ---------- step 4: coach ---------- */
+async function coach(r){
+  const s=r.games.map(g=>`Game ${g.n} vs ${L(g.opponents).map(o=>o.commander+' ('+o.style+')').join(', ')}: ${g.winner==='you'?'WON':g.winner==='opponent'?'LOST':'NO RESULT'} turn ${g.winTurn}. ${g.ending} MVP: ${L(g.mvp).join(', ')}. Stuck: ${L(g.stuck).join(', ')}. Missing: ${L(g.missing).join(', ')}. Key: ${L(g.keyMoments).join(' / ')}`).join('\n');
+  const gd=r.gold;
+  r.coach=await ask(`You are an expert Commander deck coach. Here is a player's deck, solo test-hand statistics, and logs of simulated games against AI opponents. Give a frank playtest report and the best upgrades.
+
+Commander: ${r.commander}
+${deckText(r)}
+
+Solo stats (${gd.N} hands): keep 7 ${gd.keep7}%, one mulligan ${gd.mull1}%, two+ ${gd.mull2}%; land drop hit on turns 1-6: ${gd.land.slice(0,6).join('%, ')}%; average mana on turns 1-8: ${gd.mana.join(', ')}; commander cast by turn 4: ${gd.cmdBy[3]}%, by turn 6: ${gd.cmdBy[5]}%; mana screw ${gd.screw}%, flood ${gd.flood}%; ${gd.lands} lands, ${gd.ramp} ramp pieces, average mana value ${gd.avg}. Cards most often stuck in hand: ${gd.stuck.map(x=>x[0]+' '+x[1]+'%').join(', ')}.
+
+Games:
+${s}
+
+Return ONLY JSON: {"verdict":"2-3 sentences","rating":7.0,"strengths":["..."],"problems":[{"issue":"...","evidence":"from the games or stats"}],"upgrades":[{"add":"real card","cut":"card in the deck","why":"tie it to what happened"}],"mana":"advice on lands and ramp","play":["piloting tips learned from the games"],"nextTest":"what to test next"}
+Give 6-8 upgrades, each cutting a different card that is actually in the deck. rating 1-10 with one decimal.`);
+}
+
+/* ---------- run ---------- */
+const STEPS=n=>['Reading your deck','Goldfishing 2,000 test hands',...Array.from({length:n},(_,i)=>`Playing game ${i+1} of ${n}`),'Writing the coach’s report'];
+function setSteps(n,at){$('#steps').innerHTML=STEPS(n).map((s,i)=>`<li class="${i<at?'done':i===at?'now':''}">${esc(s)}</li>`).join('')}
+async function start(){
+  if(busy)return;refreshParse();$('#err').textContent='';
+  if(!parsed.cards.length&&!parsed.commanders.length){$('#err').textContent='Paste a decklist or upload a file first.';return}
+  if(!sample){$('#err').textContent='The AI connection isn’t available in this view. Open the page on claude.ai while signed in and try again.';return}
+  const cmd=$('#cmdSel').value||parsed.cards[0].name,cn=cmd.split(' + ').map(norm);
+  const list=[...parsed.commanders,...parsed.cards].filter(c=>!cn.includes(norm(c.name)));
+  run={id:uid(),created:Date.now(),updated:Date.now(),commander:cmd,list,opts:{...pick},games:[]};
+  await go(+pick.games,true);
+}
+async function go(n,fresh){
+  busy=true;ctrl=new AbortController();$('#go').disabled=true;$('#stop').hidden=false;
+  live=run.opts.watch!=='Results only';replaying=false;
+  if(!fresh&&!live){showSetup();}
+  try{
+    if(fresh){setSteps(n,0);await readDeck(run);setSteps(n,1);await new Promise(r=>setTimeout(r,30));goldfish(run);}
+    const start=run.games.length;V.total=start+n;
+    for(let i=0;i<n;i++){
+      setSteps(n,2+i);
+      const g=await playGame(run,start+i);run.games.push(g);run.updated=Date.now();persist();
+      if(live){viewerFinish(g);await viewerDrain()}
+    }
+    setSteps(n,2+n);if(live)viewerStatus('All games played. The coach is writing your report…');
+    await coach(run);setSteps(n,3+n);
+    run.updated=Date.now();persist();hideArena();renderRes();
+  }catch(e){
+    hideArena();
+    if(e?.name==='AbortError'||ctrl?.signal.aborted){if(run.games.length&&run.gold){persist();renderRes();toast('Stopped. Showing the games played so far.')}else{showSetup();$('#err').textContent='Stopped.'}}
+    else{
+      const msg=e?.code==='not_granted'?'Add your Anthropic API key under Menu, then start again.':e?.code==='rate_limited'?'The AI is busy. Wait a minute and try again.':'Something went wrong. '+(run?.games.length?'Your finished games are saved; ':'')+'Try again.';
+      if(run?.games.length&&run.gold){persist();renderRes();toast(msg)}else{showSetup();$('#err').textContent=msg}
+    }
+  }finally{busy=false;ctrl=null;$('#go').disabled=false;$('#stop').hidden=true}
+}
+
+/* ---------- render ---------- */
+const sf=n=>'https://scryfall.com/search?q='+encodeURIComponent('!"'+n+'"');
+const cz=(n,c)=>`<a class="cz" href="${sf(n)}" target="_blank" rel="noopener">${esc(n)}${c>1?`<b>×${c}</b>`:''}</a>`;
+function tally(key){const m={};run.games.forEach(g=>L(g[key]).forEach(n=>{n=String(n);m[n]=(m[n]||0)+1}));return Object.entries(m).sort((a,b)=>b[1]-a[1])}
+function lifeSVG(g){
+  const T=L(g.turns);if(!T.length)return'';
+  const ys=T.map(t=>+t.life?.you||0),os=T.map(t=>L(t.life?.opp).map(Number));
+  const mx=Math.max(40,...ys,...os.flat()),W=260,H=84,x=i=>T.length<2?W/2:i/(T.length-1)*(W-8)+4,y=v=>H-4-Math.max(0,v)/mx*(H-8);
+  const line=(arr,c,w,dash)=>`<polyline points="${arr.map((v,i)=>x(i)+','+y(v)).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" ${dash?'stroke-dasharray="4 3"':''} vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
+  const n=Math.max(0,...os.map(o=>o.length));let s='';
+  for(let k=0;k<n;k++)s+=line(os.map(o=>o[k]??0),'var(--opp)',2,true);
+  s+=line(ys,'var(--gold)',3);
+  return`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Life totals by turn"><line x1="0" x2="${W}" y1="${H-4}" y2="${H-4}" stroke="var(--line)"/>${s}</svg>`;
+}
+function renderRes(){
+  const r=run,G=r.games,w=G.filter(g=>g.winner==='you').length,l=G.filter(g=>g.winner==='opponent').length,nr=G.length-w-l;
+  const wt=G.filter(g=>g.winner==='you').map(g=>+g.winTurn).filter(Boolean);const avgW=wt.length?(wt.reduce((a,b)=>a+b,0)/wt.length).toFixed(1):'–';
+  const c=r.coach||{},gd=r.gold;
+  $('#setup').style.display='none';$('#res').classList.add('on');
+  $('#band').innerHTML=`<h2>${esc(r.commander)}</h2><p class="sub">${G.length} game${G.length>1?'s':''} · ${esc(r.opts.table)} · opponents at Bracket ${G[0]?.ob||r.bracket} · your deck reads as Bracket ${r.bracket} ${BN[r.bracket]}</p>
+  <div class="figs">
+   <div class="fig"><small>Record</small><div class="big">${w}–${l}${nr?`<span>–${nr}</span>`:''}</div><div class="pen">${G.map(g=>`<i class="${g.winner==='you'?'w':g.winner==='opponent'?'l':'d'}" title="Game ${g.n}">${g.winner==='you'?'W':g.winner==='opponent'?'L':'–'}</i>`).join('')}</div></div>
+   <div class="fig"><small>Win rate</small><div class="big">${G.length?Math.round(w/G.length*100):0}<span>%</span></div><div class="note">${nr?nr+' unfinished':'all games finished'}</div></div>
+   <div class="fig"><small>Average win turn</small><div class="big">${avgW}</div><div class="note">${wt.length?'when you won':'no wins yet'}</div></div>
+   <div class="fig"><small>Coach rating</small><div class="big">${c.rating?(+c.rating).toFixed(1):'–'}<span> /10</span></div><div class="note">Keeps its 7 ${gd.keep7}% of the time</div></div>
+  </div>
+  <div class="acts"><button class="btn" type="button" id="more">Play 3 more games</button><button class="btn" type="button" id="copy">Copy upgrade list</button><button class="btn" type="button" id="edit">Change deck or opponents</button><button class="btn" type="button" id="pgToForge">Apply upgrades in the builder</button><button class="btn" type="button" id="pgToScope">Analyze it</button></div>`;
+  const mv=tally('mvp'),st=tally('stuck'),ms=tally('missing');
+  $('#body').innerHTML=`
+  <section class="sec" id="s-coach"><h3>What to upgrade</h3>${c.verdict?`<p>${esc(c.verdict)}</p>`:'<p>The coach’s report didn’t finish. Press “Play 3 more games” to finish it.</p>'}
+   ${L(c.upgrades).length?`<div class="scroll"><table class="stack"><thead><tr><th>Add</th><th>Cut</th><th>Why</th></tr></thead><tbody>${L(c.upgrades).map(u=>`<tr><td><a href="${sf(u.add)}" target="_blank" rel="noopener">${esc(u.add)}</a></td><td>${esc(u.cut)}</td><td>${esc(u.why)}</td></tr>`).join('')}</tbody></table></div>`:''}
+   <div class="cols" style="margin-top:16px">
+    ${L(c.problems).length?`<div class="card"><h4>Problems found</h4><ul class="li">${L(c.problems).map(p=>`<li><b>${esc(p.issue)}</b> ${esc(p.evidence)}</li>`).join('')}</ul></div>`:''}
+    ${L(c.strengths).length?`<div class="card"><h4>What’s working</h4><ul class="li">${L(c.strengths).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}
+    ${c.mana||L(c.play).length?`<div class="card"><h4>Mana and piloting</h4>${c.mana?`<p>${esc(c.mana)}</p>`:''}<ul class="li">${L(c.play).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${c.nextTest?`<p><b>Test next:</b> ${esc(c.nextTest)}</p>`:''}</div>`:''}
+   </div></section>
+  <section class="sec" id="s-games"><h3>The games</h3>${G.map((g,gi)=>{const res=g.winner==='you'?'<span class="tag w">Win</span>':g.winner==='opponent'?'<span class="tag l">Loss</span>':'<span class="tag n">No result</span>';return`<div class="game"><div class="ghead"><div><h4>${res}Game ${g.n}${g.winTurn?` · turn ${esc(g.winTurn)}`:''}</h4><p>vs ${L(g.opponents).map(o=>esc(o.commander)+' ('+esc(o.style)+')').join(', ')} · you went ${g.first?'first':'later'}${g.mulls?` · ${g.mulls} mulligan${g.mulls>1?'s':''}`:''} · grade ${esc(g.grade||'–')}</p><p style="color:var(--ink);margin-top:6px">${esc(g.ending)}</p><button type="button" class="btn rp" data-i="${gi}" style="margin-top:10px;min-height:44px">Watch replay</button></div><div><div class="life">${lifeSVG(g)}</div><div class="leg"><span><i style="background:var(--gold)"></i>You</span><span><i style="background:var(--opp)"></i>Opponent${L(g.opponents).length>1?'s':''}</span></div></div></div>
+   <details><summary>Turn-by-turn log and notes</summary><div class="gnotes"><div><b>Opening hand</b>${esc(L(g.hand).join(', '))}</div><div><b>Turning points</b>${esc(L(g.keyMoments).join(' · '))}</div><div><b>Stars</b>${esc(L(g.mvp).join(', ')||'–')}</div><div><b>Dead weight</b>${esc(L(g.stuck).join(', ')||'–')}</div></div>
+   <div class="log scroll"><table class="stack"><thead><tr><th>Turn</th><th>You</th><th>Opponent${L(g.opponents).length>1?'s':''}</th><th class="num">Life</th></tr></thead><tbody>${L(g.turns).map(t=>`<tr><td>${esc(t.t)}</td><td>${esc(t.you)}</td><td>${esc(t.opp)}</td><td class="num">${esc(t.life?.you)} / ${esc(L(t.life?.opp).join(', '))}</td></tr>`).join('')}</tbody></table></div></details></div>`}).join('')}</section>
+  <section class="sec" id="s-cards"><h3>Card performance</h3><div class="cols">
+   <div class="card"><h4>Star cards</h4><div class="chipz">${mv.map(([n,k])=>cz(n,k)).join('')||'–'}</div></div>
+   <div class="card"><h4>Dead weight</h4><div class="chipz">${st.map(([n,k])=>cz(n,k)).join('')||'–'}</div></div>
+   <div class="card"><h4>What was missing</h4><ul class="li">${ms.map(([n,k])=>`<li>${esc(n)}${k>1?` (×${k})`:''}</li>`).join('')||'<li>Nothing obvious</li>'}</ul></div></div>
+   <p class="hint">×2 means it came up in two games.</p></section>
+  <section class="sec" id="s-gold"><h3>Consistency: ${gd.N.toLocaleString('en-US')} solo test hands</h3>
+   <p>${gd.lands} lands, ${gd.ramp} ramp pieces, average mana value ${gd.avg}. You keep your opening 7 <b>${gd.keep7}%</b> of the time, mulligan once ${gd.mull1}%, and twice or more ${gd.mull2}%. Mana screw (under 4 lands by turn 8) ${gd.screw}%, flood ${gd.flood}%.</p>
+   <div class="cols"><div><h4 style="font-size:17px;margin-bottom:8px">Hitting your land drop</h4><div class="bars">${gd.land.slice(0,6).map((v,i)=>`<div class="br"><span>Turn ${i+1}</span><span class="t"><i style="width:${v}%"></i></span><span class="n">${v}%</span></div>`).join('')}</div></div>
+   <div><h4 style="font-size:17px;margin-bottom:8px">Average mana available</h4><div class="bars">${gd.mana.map((v,i)=>`<div class="br"><span>Turn ${i+1}</span><span class="t"><i style="width:${Math.min(100,v/Math.max(...gd.mana)*100)}%"></i></span><span class="n">${v}</span></div>`).join('')}</div></div></div>
+   <p>Commander (${gd.cmdMV} mana) is out by turn 3 in <b>${gd.cmdBy[2]}%</b> of games, by turn 4 in <b>${gd.cmdBy[3]}%</b>, and by turn 6 in <b>${gd.cmdBy[5]}%</b>.</p>
+   ${gd.stuck.length?`<p><b>Most often still stuck in hand on turn 8:</b></p><div class="chipz">${gd.stuck.map(([n,v])=>cz(n,0).replace('</a>',` <b>${v}%</b></a>`)).join('')}</div>`:''}
+   <p class="hint">Solo test hands are simulated by the app itself (no opponent): it plays a land each turn, casts ramp first, then your commander, then the biggest spells it can afford. Colour requirements are ignored.</p></section>
+  <p class="foot">Games are simulated by AI using your real shuffled draws. The AI usually plays sensibly but can make rules mistakes or misplays, so treat a handful of games as a sparring session, not hard statistics. Play more games for a clearer picture.</p>`;
+  renderSaved();R.scrollTo(0,0);
+}
+function showSetup(){$('#res').classList.remove('on');$('#setup').style.display='';R.scrollTo(0,0)}
+
+/* ---------- saving ---------- */
+function persist(){if(!run)return;saved[run.id]=JSON.parse(JSON.stringify(run));renderSaved();try{localStorage.setItem(LS,JSON.stringify(saved))}catch(e){}
+  if(db&&userId){const d=saved[run.id];saveQ=saveQ.then(()=>db.collection('data/users/'+userId+'/lists/proving').doc(d.id).set(d)).catch(()=>{})}}
+function renderSaved(){const list=Object.values(saved).filter(x=>x&&x.id&&x.gold&&L(x.games).length).sort((a,b)=>b.updated-a.updated);
+  $('#saved').innerHTML=`<option value="">${list.length?'Past playtests ('+list.length+')':'Past playtests'}</option>`+list.map(x=>{const w=x.games.filter(g=>g.winner==='you').length,l=x.games.filter(g=>g.winner==='opponent').length;return`<option value="${esc(x.id)}" ${run&&run.id===x.id?'selected':''}>${esc(x.commander)} · ${w}–${l}</option>`}).join('')}
+function toast(t){const T=$('#toast');T.textContent=t;T.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>T.classList.remove('on'),2600)}
+
+/* ---------- events ---------- */
+$('#list').addEventListener('input',refreshParse);
+$('#file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;if(f.size>500000){$('#err').textContent='That file is too large to be a decklist.';return}$('#list').value=await f.text();refreshParse();e.target.value=''});
+$('#opts').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;pick[b.dataset.k]=b.dataset.v;renderOpts()});
+$('#go').addEventListener('click',start);
+$('#stop').addEventListener('click',()=>ctrl?.abort());
+$('#newBtn').addEventListener('click',()=>{if(busy)ctrl?.abort();run=null;$('#list').value='';refreshParse();$('#steps').innerHTML='';$('#err').textContent='';renderSaved();showSetup()});
+$('#saved').addEventListener('change',e=>{const v=e.target.value;if(v&&saved[v]&&!busy){run=JSON.parse(JSON.stringify(saved[v]));renderRes()}});
+R.addEventListener('click',async e=>{
+  if(e.target.id==='more'&&!busy){go(3,false)}
+  const rp=e.target.closest('.rp');if(rp){replay(+rp.dataset.i);return}
+  const sp=e.target.closest('.spd');if(sp){speed=sp.dataset.s;try{localStorage.setItem('proving.speed',speed)}catch(err){}spdBtns();return}
+  if(e.target.id==='pause'){V.paused=!V.paused;spdBtns();return}
+  if(e.target.id==='skip'){V.skip=true;V.paused=false;spdBtns();return}
+  if(e.target.id==='aStop'){ctrl?.abort();return}
+  if(e.target.id==='aBack'){replaying=false;hideArena();renderRes();return}
+  if(e.target.id==='edit'){$('#list').value=(run.commander.split(' + ').map(n=>'1 '+n).join('\n'))+'\n'+deckText(run);refreshParse();$('#cmdSel').value=run.commander;pick={...run.opts};renderOpts();$('#steps').innerHTML='';showSetup()}
+  if(e.target.id==='pgToForge'){const p=provPayload();const up=L(run.coach?.upgrades);if(up.length)p.note='Apply these upgrades from my playtest, keeping the deck at 100 cards:\n'+up.map(u=>`- Add ${u.add}, cut ${u.cut} (${u.why})`).join('\n');MTG.send('forge',p);return}
+  if(e.target.id==='pgToScope'){MTG.send('scope',provPayload(),true);return}
+  if(e.target.id==='copy'){const t=L(run.coach?.upgrades).map(u=>`+ ${u.add}  /  - ${u.cut}  (${u.why})`).join('\n')||'No upgrades yet.';try{await navigator.clipboard.writeText(t);toast('Upgrade list copied.')}catch(err){toast('Couldn’t copy here. Try opening the page in its own tab.')}}
+});
+
+/* ---------- hand-offs between tabs ---------- */
+function provPayload(){
+  const ci=run.info||{};const cm=ci[norm(run.commander.split(' + ')[0])]||{};
+  return{from:'Proving Grounds',commander:run.commander,cmdMv:cm.mv||0,cards:run.list.map(c=>{const i=ci[norm(c.name)]||{};return{name:c.name,qty:c.qty,type:i.type||'',mv:i.mv||0,role:(i.tags||[]).join(', ')}})};
+}
+MTG.on('proving',p=>{
+  if(busy){toast('A playtest is already running.');return}
+  run=null;hideArena();$('#res').classList.remove('on');
+  $('#list').value=MTG.text(p);refreshParse();
+  const o=[...$('#cmdSel').options].find(x=>x.value===p.commander);if(o)$('#cmdSel').value=p.commander;
+  $('#steps').innerHTML='';$('#err').textContent='';renderSaved();showSetup();
+  toast('Deck loaded. Pick your opponents, then press Start playtest.');
+});
+
+/* ---------- boot ---------- */
+renderOpts();
+try{const v=JSON.parse(localStorage.getItem(LS)||'{}');if(v&&typeof v==='object')saved=v}catch(e){}
+renderSaved();
+(async()=>{
+  try{sample=await claude.use('sample')}catch(e){sample=null}
+  try{db=await claude.use('db');const user=await claude.use('user');
+    if(db&&user){userId=await user.id();const snap=await db.collection('data/users/'+userId+'/lists/proving').get();
+      snap.docs.forEach(s=>{const v=s.data();if(v&&v.id&&(!saved[v.id]||(saved[v.id].updated||0)<(v.updated||0)))saved[v.id]=JSON.parse(JSON.stringify(v))});renderSaved()}}catch(e){}
+})();
 }
 </script>
 </body>

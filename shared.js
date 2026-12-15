@@ -3,7 +3,7 @@
 'use strict';
 const SK='mtgtools.settings',CK='mtgtools.cards.v1';
 const MODELS=[['claude-sonnet-5-5','Sonnet 5.5 (recommended)'],['claude-opus-5-5','Opus 5.5 (smartest, costs more)'],['claude-haiku-5-5','Haiku 5.5 (fastest, cheapest)']];
-const APPS=[['deckforge.html','Deckforge','Build a deck with AI'],['deckscope.html','Deckscope','Analyze a deck'],['proving.html','Proving Grounds','Playtest against AI']];
+const APPS=[['forge','Build','Build a deck by chatting with AI'],['scope','Analyze','Bracket, power, price, combos and upgrades'],['proving','Playtest','Play games against AI opponents']];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=n=>String(n).toLowerCase().replace(/[’‘`]/g,"'").split(' // ')[0].trim();
 const settings={get(){try{return JSON.parse(localStorage.getItem(SK)||'{}')||{}}catch(e){return{}}},set(v){try{localStorage.setItem(SK,JSON.stringify(v))}catch(e){}}};
@@ -142,19 +142,20 @@ window.mtNotify=notify;
 function backupData(){const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k!==SK&&k!==CK&&/^(deckforge|deckscope|proving|mtgtools)\./.test(k))o[k]=localStorage.getItem(k)}return o}
 function buildMenu(){
   dlg=document.createElement('dialog');dlg.className='mt';
-  const here=location.pathname.split('/').pop()||'index.html';
   dlg.innerHTML=`<form method="dialog" class="mt-in" id="mtForm">
    <h2>MTG Deck Tools</h2>
-   <div class="mt-apps">${APPS.map(([h,n,d])=>`<a href="${h}" class="${h===here?'cur':''}"><b>${n}</b><span>${d}</span></a>`).join('')}<a href="index.html" class="${here==='index.html'?'cur':''}"><b>Home</b><span>Setup and help</span></a></div>
+   <div class="mt-apps">${APPS.map(([k,n,d])=>`<a href="#" data-tab="${k}"><b>${n}</b><span>${d}</span></a>`).join('')}</div>
    <div class="mt-msg" id="mtMsg"></div>
    <label>Anthropic API key<input id="mtKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"></label>
    <p class="s">Stored only in this browser on this device, and sent only to Anthropic. Get one at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>. Setting a monthly spend limit there is a good idea.</p>
    <label>AI model<select id="mtModel">${MODELS.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label>
    <div class="mt-row"><button class="mt-b p" value="save" id="mtSave">Save</button><button class="mt-b" type="button" id="mtShow">Show key</button><button class="mt-b" value="cancel" formnovalidate>Close</button></div>
+   <p class="s">AI use is billed to your Anthropic account. Card pictures, prices and card data come from Scryfall. Not affiliated with Wizards of the Coast or Scryfall.</p>
    <p class="s"><b>Backup:</b> your decks, analyses and playtests are saved in this browser. Download a backup to move them to another device.</p>
    <div class="mt-row"><button class="mt-b" type="button" id="mtDown">Download backup</button><label class="mt-b" style="display:inline-flex;font-weight:700">Restore backup<input type="file" id="mtUp" accept=".json,application/json" style="display:none"></label></div>
   </form>`;
   document.body.appendChild(dlg);
+  dlg.querySelector('.mt-apps').onclick=e=>{const a=e.target.closest('a[data-tab]');if(!a)return;e.preventDefault();dlg.close();window.MTG&&MTG.show(a.dataset.tab)};
   dlg.querySelector('#mtShow').onclick=()=>{const k=dlg.querySelector('#mtKey');k.type=k.type==='password'?'text':'password'};
   dlg.querySelector('#mtForm').addEventListener('submit',e=>{if(e.submitter&&e.submitter.value==='save'){const s=settings.get();s.key=dlg.querySelector('#mtKey').value.trim();s.model=dlg.querySelector('#mtModel').value;settings.set(s);notify(s.key?'Saved. The AI is ready.':'Saved.')}});
   dlg.querySelector('#mtDown').onclick=()=>{const b=new Blob([JSON.stringify({app:'mtg-deck-tools',when:new Date().toISOString(),data:backupData()},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mtg-deck-tools-backup.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
@@ -189,5 +190,5 @@ function mountMenu(){
   const host=document.querySelector('header .wrap')||document.querySelector('header');if(!host)return;
   const b=document.createElement('button');b.type='button';b.className='mt-menu';b.textContent='Menu';b.onclick=()=>openSettings('');host.appendChild(b);
 }
-document.addEventListener('DOMContentLoaded',()=>{mountMenu();if(!settings.get().key&&!/index\.html$|\/$/.test(location.pathname))setTimeout(()=>openSettings('Welcome! Add your Anthropic API key once to switch on the AI.'),400)});
+document.addEventListener('DOMContentLoaded',()=>{mountMenu();if(!settings.get().key)setTimeout(()=>openSettings('Welcome! Add your Anthropic API key once to switch on the AI.'),400)});
 })();
