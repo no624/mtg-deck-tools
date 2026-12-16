@@ -641,8 +641,9 @@ const TABS={forge:'build',scope:'analyze',proving:'playtest'};
 const KEYS=Object.fromEntries(Object.entries(TABS).map(([k,v])=>[v,k]));
 window.MTG={h:{},
   on(k,f){this.h[k]=f},
+  p:{},provide(k,f){this.p[k]=f},get(k,...a){try{return this.p[k]?this.p[k](...a):null}catch(e){return null}},
   text(p){return['1 '+p.commander,...(p.cards||[]).map(c=>c.qty+' '+c.name)].join('\n')},
-  show(k,push){document.querySelectorAll('.app').forEach(a=>a.classList.toggle('on',a.id==='app-'+k));document.querySelectorAll('.gt button').forEach(b=>b.setAttribute('aria-current',b.dataset.k===k?'page':'false'));try{localStorage.setItem('mtgtools.tab',k)}catch(e){}if(push!==false&&location.hash!=='#'+TABS[k])history.replaceState(null,'','#'+TABS[k])},
+  show(k,push){document.querySelectorAll('.app').forEach(a=>a.classList.toggle('on',a.id==='app-'+k));document.querySelectorAll('.gt button').forEach(b=>b.setAttribute('aria-current',b.dataset.k===k?'page':'false'));try{localStorage.setItem('mtgtools.tab',k)}catch(e){}const sh=this.h['show:'+k];if(sh)try{sh()}catch(e){}if(push!==false&&location.hash!=='#'+TABS[k])history.replaceState(null,'','#'+TABS[k])},
   send(k,p,auto){this.show(k);const f=this.h[k];if(f)setTimeout(()=>f({...p,auto:!!auto}),20)}
 };
 document.querySelector('.gt').addEventListener('click',e=>{const b=e.target.closest('button');if(b)MTG.show(b.dataset.k)});
@@ -810,7 +811,7 @@ function renderDeck(){
   <div class="curve" aria-label="Mana curve of non-land cards">${curve.map(v=>`<div class="bar"><em>${v||''}</em><span class="f" style="height:${v/mx*82}%"></span></div>`).join('')}</div>
   <div class="axis" aria-hidden="true">${['0','1','2','3','4','5','6','7+'].map(x=>`<span>${x}</span>`).join('')}</div>
   <div class="types">${TYPES.filter(t=>groups[t]).map(t=>`<span>${t==='Commander'?'Commander':t+'s'} ${groups[t].reduce((a,[c])=>a+c.qty,0)}</span>`).join('')}</div>
-  <div class="acts"><span class="seg" role="group" aria-label="View"><button type="button" class="vw" data-v="cards" aria-pressed="${view==='cards'}">Cards</button><button type="button" class="vw" data-v="list" aria-pressed="${view==='list'}">List</button></span><button type="button" id="copyBtn">Copy decklist</button><button type="button" id="checkBtn">Check this deck</button><button type="button" id="toScope">Analyze it</button><button type="button" id="toProving">Playtest it</button></div>
+  <div class="acts"><span class="seg" role="group" aria-label="View"><button type="button" class="vw" data-v="cards" aria-pressed="${view==='cards'}">Cards</button><button type="button" class="vw" data-v="list" aria-pressed="${view==='list'}">List</button></span><button type="button" id="copyBtn">Copy decklist</button><button type="button" id="checkBtn">Check this deck</button><button type="button" id="toScope">Analyze it</button><button type="button" id="toProving">Playtest it</button><button type="button" id="useRecs">Add suggestions${recCount(d)}</button></div>
   ${TYPES.filter(t=>groups[t]).map(t=>{const g=groups[t].sort((a,b)=>a[0].cmc-b[0].cmc||a[0].name.localeCompare(b[0].name));return `<div class="sec"><h3><span>${t==='Commander'?'Commander':t+'s'}</span><span>${g.reduce((a,[c])=>a+c.qty,0)}</span></h3>${view==='cards'?`<div class="mgrid">${g.map(([c,i])=>tile(c,i)).join('')}</div>`:g.map(([c,i])=>`<div class="row ${c.lock?'locked':''}"><span class="q">${c.qty}</span><span><a href="https://scryfall.com/search?q=${encodeURIComponent('!"'+c.name+'"')}" target="_blank" rel="noopener">${esc(c.name)}</a><span class="role">${c.type!=='Land'?'MV '+c.cmc+(c.role?' · ':''):''}${esc(c.role)}</span></span><span class="btns"><button type="button" class="keep" data-i="${i}" aria-pressed="${!!c.lock}" aria-label="Keep ${esc(c.name)}">Keep</button><button type="button" class="cut" data-i="${i}" aria-label="Cut ${esc(c.name)}">Cut</button></span></div>`).join('')}</div>`}).join('')}
   ${st.removed.length?`<p class="note">Cut so far: ${esc(st.removed.join(', '))}</p>`:''}
   <p class="note">Tap any card for a closer look, its price and legality. AI can occasionally get a card or count wrong; ask “check this deck” anytime.</p>`;
@@ -911,6 +912,10 @@ $('#deckPane').addEventListener('click',async e=>{
     const txt=(cmd.length?'Commander\n'+cmd.map(c=>`${c.qty} ${c.name}`).join('\n')+'\n\nDeck\n':'')+rest.map(c=>`${c.qty} ${c.name}`).join('\n');
     try{await navigator.clipboard.writeText(txt);toast('Decklist copied. Paste it into Arena, Moxfield or Archidekt.')}catch(err){toast('Couldn’t copy here. Try opening the page in its own tab.')}
   }
+  if(e.target.id==='useRecs'){const recs=gatherRecs(st.deck);
+    if(!recs.length){toast('No suggestions yet for this deck. Press Analyze it or Playtest it first, then come back.');return}
+    $('#input').value='Add these suggestions from my analysis and playtests, keeping the deck at '+(/commander/i.test(st.deck.format)?'100':'the right number of')+' cards. Skip any that don’t fit what I want, and tell me what you changed:\n'+recs.map(u=>`- Add ${u.add}${u.cut?', cut '+u.cut:''}${u.why?' ('+u.why+')':''} [from ${u.from}]`).join('\n');
+    autosize();setTab('chat');$('#input').focus();toast(recs.length+' suggestion'+(recs.length>1?'s':'')+' added to the message box. Edit them if you like, then press Send.');return}
   if(e.target.id==='toScope'){MTG.send('scope',forgePayload(st.deck),true);return}
   if(e.target.id==='toProving'){MTG.send('proving',forgePayload(st.deck));return}
   if(e.target.id==='checkBtn'){send('Please check this deck carefully: exact card count for the format, legality, color identity, any misspelled or non-existent card names, and whether the mana base supports the colors. Fix anything wrong and tell me what you changed.');if(matchMedia('(max-width:900px)').matches)setTab('chat')}
@@ -922,10 +927,19 @@ $('#tChat').addEventListener('click',()=>setTab('chat'));
 $('#tDeck').addEventListener('click',()=>setTab('deck'));
 
 /* ---------- hand-offs between tabs ---------- */
+function recCount(d){const n=gatherRecs(d).length;return n?' ('+n+')':''}
+function gatherRecs(d){
+  if(!d)return[];const cmd=forgePayload(d).commander;
+  const have=new Set(d.cards.map(c=>c.name.toLowerCase()));const seen=new Set(),out=[];
+  for(const src of['scopeRecs','provingRecs']){const r=MTG.get(src,cmd);if(!r||!Array.isArray(r.items))continue;
+    for(const u of r.items){const a=String(u.add||'').trim();const k=a.toLowerCase();if(!a||seen.has(k)||have.has(k))continue;seen.add(k);out.push(u)}}
+  return out;
+}
 function forgePayload(d){
   const cmd=d.commander||(d.cards.find(c=>c.type==='Commander')||{}).name||d.cards[0]?.name||'';
   return{name:d.name,commander:cmd,cards:d.cards.filter(c=>c.type!=='Commander'&&c.name!==cmd).map(c=>({name:c.name,qty:c.qty,type:c.type,mv:c.cmc,role:c.role}))};
 }
+MTG.on('show:forge',()=>{if(st.deck)renderDeck()});
 MTG.on('forge',p=>{
   if(busy)ctrl?.abort();
   st=fresh();
@@ -1340,6 +1354,8 @@ function scopePayload(){
   const cmdRow=d.rows.find(x=>cn.includes(norm(x.name)));
   return{from:'Deckscope',name:cur.r.name||'',commander:cur.commander,cmdMv:cmdRow?.mv||0,colors:cur.r.colors||'',cards:d.rows.filter(x=>!cn.includes(norm(x.name))).map(x=>({name:x.name,qty:x.qty,type:x.type,mv:x.mv,role:(x.tags||[]).join(', ')}))};
 }
+MTG.provide('scopeRecs',cmd=>{const k=norm(cmd);const x=Object.values(saved).filter(v=>v&&v.r&&!v.r.quick&&norm(v.commander)===k).sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
+  return x?{when:x.updated,items:[...L(x.r.upgrades).map(u=>({add:u.add,cut:u.cut,why:u.why,from:'Analyze'}))]}:null});
 MTG.on('scope',p=>{
   if(busy){toast('An analysis is already running.');return}
   $('#list').value=MTG.text(p);refreshParse();
@@ -1791,6 +1807,8 @@ function provPayload(){
   const ci=run.info||{};const cm=ci[norm(run.commander.split(' + ')[0])]||{};
   return{from:'Proving Grounds',commander:run.commander,cmdMv:cm.mv||0,cards:run.list.map(c=>{const i=ci[norm(c.name)]||{};return{name:c.name,qty:c.qty,type:i.type||'',mv:i.mv||0,role:(i.tags||[]).join(', ')}})};
 }
+MTG.provide('provingRecs',cmd=>{const k=norm(cmd);const x=Object.values(saved).filter(v=>v&&v.coach&&L(v.coach.upgrades).length&&norm(v.commander)===k).sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
+  return x?{when:x.updated,items:L(x.coach.upgrades).map(u=>({add:u.add,cut:u.cut,why:u.why,from:'Playtest'}))}:null});
 MTG.on('proving',p=>{
   if(busy){toast('A playtest is already running.');return}
   run=null;hideArena();$('#res').classList.remove('on');
