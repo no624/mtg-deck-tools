@@ -254,6 +254,25 @@ body{display:flex;flex-direction:column;background:var(--nbg);color:var(--nink);
 #app-scope .card p{margin:0 0 6px;font-size:15px}
 #app-scope .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 #app-scope .chip{font-size:14px;border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:2px 10px;text-decoration:none}
+#app-scope .glance{margin:22px 0 6px;border:1px solid var(--line);background:var(--soft);border-radius:16px;padding:16px 18px}
+#app-scope .glance .gh{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin-bottom:8px}
+#app-scope .glance h3{font-size:clamp(22px,2.6vw,28px)}
+#app-scope .glance .btn{min-height:44px}
+#app-scope .glance dl{margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:4px 28px}
+#app-scope .glance dl div{display:grid;gap:1px;padding:9px 0;border-bottom:1px solid var(--line);align-content:start}
+#app-scope .glance dt{font-weight:700}
+#app-scope .glance dd{margin:0}
+#app-scope .glance .bad dt,#app-scope .glance .bad dd{color:var(--bad)}
+#app-scope .sec{padding:6px 0 4px}
+#app-scope details.dsec>summary{list-style:none;cursor:pointer;padding:14px 44px 14px 0;position:relative;display:grid;gap:2px;min-height:44px}
+#app-scope details.dsec>summary::-webkit-details-marker{display:none}
+#app-scope details.dsec>summary::after{content:"+";position:absolute;right:6px;top:12px;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font:700 20px/1 "Source Sans 3",sans-serif;color:var(--mute)}
+#app-scope details.dsec[open]>summary::after{content:"−"}
+#app-scope details.dsec>summary .st{font:700 clamp(20px,2.4vw,24px)/1.15 Cinzel,Georgia,serif}
+#app-scope details.dsec>summary .tz{color:var(--mute);font-size:15px}
+#app-scope details.dsec[open]>summary .tz{display:none}
+#app-scope details.dsec>summary:hover .st{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+#app-scope details.dsec[open]{padding-bottom:14px}
 #app-scope .cc{display:inline-flex;align-items:center;gap:6px}
 #app-scope .cc .cimg{width:24px;height:24px;border-radius:50%;overflow:hidden;flex:none;margin-left:-6px}
 #app-scope .cc .cimg:not(.has){display:none}
@@ -1023,6 +1042,7 @@ Rules for your answer:
 - Tags for each card, any of: land, ramp, draw, removal, wipe, counter, protection, tutor, wincon, engine, recursion, combo, fastmana, stax, extraturn, mld.
 - Include every card from the list and the commander in "cards" exactly once.
 - Plain text in all strings. No markdown.
+- Write briefly, like notes for a busy player: summary at most 2 short sentences; each gameplan text under 25 words; every reason, strength, weakness, tip and upgrade or budget 'why' under 15 words; each combo 'how' under 30 words; mulligan under 20 words.
 
 Return ONLY one JSON object, no code fences:
 {"name":"evocative nickname for the deck","colors":"WUBRG subset","archetype":"short archetype","summary":"3-4 sentences: what the deck does and how it wins","gameplan":[{"phase":"Early game (turns 1-3)","text":"..."},{"phase":"Mid game","text":"..."},{"phase":"Late game","text":"..."}],"winCons":[{"name":"...","cards":["..."],"how":"..."}],"combos":[{"cards":["A","B"],"result":"e.g. infinite mana / infinite damage, wins the game","infinite":true,"twoCard":true,"early":false,"how":"step by step in 1-3 sentences"}],"massLandDenial":["cards"],"extraTurns":["cards"],"chainsExtraTurns":false,"bracket":{"value":3,"reasons":["short reason"]},"power":{"score":6.5,"up":["what pushes power up"],"down":["what holds it back"]},"cards":[["Card Name",2,"Creature",1.25,["ramp"]]],"illegal":[{"name":"...","why":"banned / outside color identity / not singleton"}],"salt":{"score":1.5,"cards":["most annoying cards"],"note":"..."},"strengths":["..."],"weaknesses":["..."],"upgrades":[{"add":"card","cut":"card","why":"..."}],"budget":[{"card":"expensive card in deck","swap":"cheaper alternative","save":20,"why":"..."}],"mulligan":"what a keepable opening hand looks like","tips":["how to pilot it well"]}
@@ -1109,7 +1129,7 @@ function renderReport(){
     <div class="fig"><small>${d.live?'Deck price':'Estimated price'}</small><div class="big">${money(d.total)}</div><div class="note">${d.live?'Today’s Scryfall prices':'AI estimate'}${d.unknown?`, ${d.unknown} card${d.unknown>1?'s':''} unpriced`:''}.</div></div>
   </div>
   <div class="acts"><button class="btn" type="button" id="copySum">Copy summary</button><button class="btn" type="button" id="editList">Edit list and re-check</button><button class="btn" type="button" id="dsToProving">Playtest it</button><button class="btn" type="button" id="dsToForge">Improve it in the builder</button></div>`;
-  const S=[['what','What it does'],['bracket','Bracket'],['combos','Combos'],['makeup','Makeup'],['price','Price'],['verdict2','Strengths'],['upgrades','Upgrades'],['gallery','Gallery'],['cards','All cards'],['ask','Ask']];
+  const S=[['glance','Summary'],['what','What it does'],['bracket','Bracket'],['combos','Combos'],['makeup','Makeup'],['price','Price'],['verdict2','Strengths'],['upgrades','Upgrades'],['gallery','Gallery'],['cards','All cards'],['ask','Ask']];
   $('#toc').innerHTML=S.map(([k,t])=>`<a href="#s-${k}">${t}</a>`).join('');
   const nonland=d.rows.filter(x=>!x.tags.includes('land')&&x.mv!=null);
   const curve=Array(8).fill(0);nonland.forEach(x=>curve[Math.min(7,x.mv)]+=x.qty);const cm=Math.max(1,...curve);
@@ -1166,6 +1186,51 @@ function renderReport(){
   <p class="foot">Game Changers and bracket rules are checked against the official list (last changed 9 Feb 2026). Combos, prices, tags and power are AI judgements; verify anything important with the links.${a.truncated?' This analysis was cut short; re-check for a complete card table.':''}</p>`;
   renderTable(d);renderQA();renderSaved();R.scrollTo(0,0);
   if(r.quick)quickTrim();
+  condense(a,r,d,pw,ill,tagCount);
+}
+/* ---------- short version first: an "at a glance" box, then sections folded to one line each ---------- */
+const first=t=>{t=String(t||'').trim();const m=t.match(/^.*?[.!?](\s|$)/);return(m?m[0]:t).trim()};
+function condense(a,r,d,pw,ill,tagCount){
+  const B=$('#body');if(!B)return;
+  const two=d.combos.filter(c=>c.infinite&&c.cards.length<=2).length;
+  const bWhy=[`${a.gcs.length} Game Changer${a.gcs.length===1?'':'s'}`,d.combos.length?`${d.combos.length} combo${d.combos.length>1?'s':''}${two?` (${two} two-card)`:''}`:'no combos',d.mld.length?'mass land denial':'',r.chainsExtraTurns?'chained extra turns':''].filter(Boolean).join(' · ');
+  const top=[...d.rows].filter(x=>x.price).sort((p,q)=>q.price-p.price)[0];
+  const up=L(r.upgrades)[0],c0=d.combos[0];
+  const low=TAGS.filter(([t,,lo,hi])=>hi&&tagCount(t)<lo).map(([,lab])=>lab.toLowerCase());
+  const items=[
+    ['What it does',first(r.summary)],
+    [`Bracket ${d.b} ${BN[d.b]}`,bWhy],
+    r.quick?null:[`Power ${pw.toFixed(1)}/10`,L(r.power?.up)[0]||L(r.power?.down)[0]||''],
+    [`Price ${money(d.total)}`,top?`Most expensive: ${top.name} (${money(top.price*top.qty)})`:''],
+    c0?['Combos',`${c0.cards.join(' + ')}: ${c0.result}${d.combos.length>1?` (+${d.combos.length-1} more)`:''}`]:null,
+    L(r.strengths)[0]?['Best at',L(r.strengths)[0]]:null,
+    L(r.weaknesses)[0]?['Watch out for',L(r.weaknesses)[0]]:null,
+    low.length?['Running low on',low.join(', ')]:null,
+    up?['Top upgrade',`Add ${up.add}, cut ${up.cut}`]:null,
+    ill.length?['Legality',`${ill.length} problem${ill.length>1?'s':''}: ${ill.slice(0,3).map(x=>x.name).join(', ')}${ill.length>3?'…':''}`]:null
+  ].filter(x=>x&&x[1]);
+  B.insertAdjacentHTML('afterbegin',`<section class="glance" id="s-glance"><div class="gh"><h3>At a glance</h3><button class="btn" type="button" id="toggleAll">Show everything</button></div><dl>${items.map(([k,v])=>`<div class="${k==='Legality'?'bad':''}"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p class="hint">Tap any section below to open the details.</p></section>`);
+  const teaser={
+    what:first(r.summary),
+    bracket:bWhy,
+    combos:d.combos.length?d.combos.slice(0,2).map(c=>c.cards.join(' + ')).join(' · ')+(d.combos.length>2?' …':''):(r.quick?'Needs the full analysis':'None found'),
+    makeup:['land','ramp','draw','removal','wipe'].map(t=>{const T=TAGS.find(x=>x[0]===t);return`${T[1]} ${tagCount(t)}`}).join(' · '),
+    price:top?`Most expensive: ${top.name} (${money(top.price*top.qty)})`:'',
+    verdict2:r.quick?'Needs the full analysis':`${L(r.strengths).length} strengths · ${L(r.weaknesses).length} weaknesses · salt ${(+r.salt?.score||0).toFixed(1)}/4`,
+    upgrades:up?`${L(r.upgrades).length} ideas, starting with ${up.add}`:(r.quick?'Needs the full analysis':''),
+    gallery:`Pictures of all ${d.rows.length} different cards`,
+    cards:'Sortable list with type, mana value, price and role'
+  };
+  B.querySelectorAll(':scope > section.sec').forEach(sec=>{
+    const k=sec.id.replace('s-','');if(k==='ask')return;
+    const h3=sec.querySelector(':scope > h3');if(!h3)return;
+    const det=document.createElement('details');det.className='dsec';
+    const sum=document.createElement('summary');
+    sum.innerHTML=`<span class="st">${h3.innerHTML}</span>${teaser[k]?`<span class="tz">${esc(teaser[k])}</span>`:''}`;
+    h3.remove();det.appendChild(sum);
+    while(sec.firstChild)det.appendChild(sec.firstChild);
+    sec.appendChild(det);
+  });
 }
 function renderTable(d){
   d=d||derive(cur);
@@ -1256,6 +1321,8 @@ R.addEventListener('click',async e=>{
   const b=e.target.closest('#tbl th button');
   if(b){const k=b.dataset.k;sortBy=sortBy.k===k?{k,d:-sortBy.d}:{k,d:k==='name'||k==='type'?1:-1};renderTable();return}
   if(e.target.closest('[data-full]')){if(!(window.mtHasAI&&mtHasAI())){mtOpenSettings('Pick an AI (free options available), press Save, then press Run full analysis again.');return}$('#list').value=cur.list.map(c=>c.qty+' '+c.name).join('\n');refreshParse();const o=[...$('#cmdSel').options].find(x=>x.value===cur.commander);if(o)$('#cmdSel').value=cur.commander;showInput();analyze();return}
+  if(e.target.id==='toggleAll'){const ds=[...$('#body').querySelectorAll('details.dsec')];const open=!ds.every(x=>x.open);ds.forEach(x=>x.open=open);e.target.textContent=open?'Show less':'Show everything';return}
+  const tl=e.target.closest('#toc a');if(tl){const s=$(tl.getAttribute('href'));const dd=s&&s.querySelector('details.dsec');if(dd)dd.open=true}
   if(e.target.id==='dsToProving'){MTG.send('proving',scopePayload());return}
   if(e.target.id==='dsToForge'){const p=scopePayload();const up=L(cur.r.upgrades);if(up.length)p.note='Apply these upgrades from the analysis, keeping the deck at 100 cards:\n'+up.map(u=>`- Add ${u.add}, cut ${u.cut} (${u.why})`).join('\n');MTG.send('forge',p);return}
   if(e.target.id==='editList'){$('#list').value=cur.list.map(c=>c.qty+' '+c.name).join('\n');refreshParse();showInput();return}
