@@ -956,6 +956,16 @@ function forgePayload(d){
 MTG.on('show:forge',()=>{if(st.deck)renderDeck()});
 MTG.on('forge',p=>{
   if(busy)ctrl?.abort();
+  /* Reuse the deck you already have for this commander, so suggestions update it instead of starting a new one */
+  const ck=String(p.commander||'').toLowerCase().trim();
+  const ex=Object.values(saved).filter(x=>x&&x.deck&&String(x.deck.commander||'').toLowerCase().trim()===ck).sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
+  if(ex){
+    st=JSON.parse(JSON.stringify(ex));st.removed=st.removed||[];st.suggestions=[];st.messages=st.messages||[];
+    renderAll();
+    if(p.note){$('#input').value=p.note;autosize();setTab('chat');$('#input').focus();toast('Opened your '+st.deck.name+' deck. The suggestions are in the message box: press Send to update this deck.')}
+    else{setTab('deck');toast('Opened your '+st.deck.name+' deck.')}
+    return;
+  }
   st=fresh();
   const cards=[{name:p.commander,qty:1,type:'Commander',cmc:p.cmdMv||0,role:'Commander',cost:'',line:'',text:'',pt:''},...p.cards.map(c=>({name:c.name,qty:c.qty,type:TYPES.includes(c.type)&&c.type!=='Commander'?c.type:'Other',cmc:Math.max(0,parseInt(c.mv)||0),role:c.role||'',cost:'',line:'',text:'',pt:''}))];
   st.deck={name:p.name||('Deck: '+p.commander),format:'Commander',commander:p.commander,colors:p.colors||'',strategy:'',cards};
