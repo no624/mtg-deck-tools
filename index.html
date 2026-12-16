@@ -68,6 +68,18 @@ body{display:flex;flex-direction:column;background:var(--nbg);color:var(--nink);
 #app-scope .btab small{color:var(--mute)}
 #app-scope .bst{color:var(--mute);font-style:italic}#app-scope .bst.running{color:var(--ink);font-weight:600;font-style:normal}#app-scope .bst.failed{color:var(--bad);font-style:normal}
 #app-scope .bopen{min-height:40px;padding:0 14px}
+#app-proving #batchView{padding:24px 0 40px}
+#app-proving .bhead{display:flex;flex-wrap:wrap;gap:12px 20px;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+#app-proving .bhead h2{font-size:clamp(26px,3.6vw,38px);margin-bottom:6px}
+#app-proving .bacts{display:flex;gap:8px;flex-wrap:wrap}
+#app-proving .bbar{height:10px;border-radius:5px;background:var(--soft);border:1px solid var(--line);overflow:hidden;margin:4px 0 16px}
+#app-proving .bbar i{display:block;height:100%;background:var(--red2);transition:width .4s}
+#app-proving .btab td{vertical-align:middle}
+#app-proving .btab small{color:var(--mute)}
+#app-proving .bst{color:var(--mute);font-style:italic}#app-proving .bst.running{color:var(--ink);font-weight:600;font-style:normal}#app-proving .bst.failed{color:#c0392b;font-style:normal}
+#app-proving .bopen{min-height:40px;padding:0 14px}
+#app-proving .btab td.num,#app-proving .btab th.num{text-align:right}
+#app-forge .dkgo{display:flex;gap:8px;flex-wrap:wrap}
 #app-forge dialog.imp{border:0;border-radius:18px;padding:0;width:min(640px,94vw);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.45)}
 #app-forge dialog.imp::backdrop{background:rgba(10,6,14,.6)}
 #app-forge dialog.imp form{padding:20px 22px 22px;display:grid;gap:12px}
@@ -619,7 +631,7 @@ body{display:flex;flex-direction:column;background:var(--nbg);color:var(--nink);
 <dialog id="dkDlg" class="imp dk" aria-labelledby="dkTitle"><form method="dialog">
   <div class="dkhead"><h2 id="dkTitle">My decks</h2><span id="dkCount" class="impl"></span></div>
   <p id="dkHint" class="impl" hidden>Tick the decks you want to analyze, then press Analyze selected.</p>
-  <div class="dktools"><label class="dkallw"><input type="checkbox" id="dkAll"> Select all</label><button type="button" id="dkGo" class="impgo" disabled>Analyze selected</button></div>
+  <div class="dktools"><label class="dkallw"><input type="checkbox" id="dkAll"> Select all</label><span class="dkgo"><button type="button" id="dkGo" class="impgo" disabled>Analyze selected</button><button type="button" id="dkPlay" class="impgo" disabled>Playtest selected</button></span></div>
   <div id="dkList" class="dklist"></div>
   <div class="improw"><button value="close" class="impno" formnovalidate>Close</button></div>
 </form></dialog>
@@ -694,6 +706,7 @@ Commander on the first line, or under a “Commander” heading."></textarea>
   <p class="hint" id="aiHint"></p>
   <button class="btn primary" id="go" type="button">Start playtest</button>
   <button class="btn" id="quick" type="button">Test hands only (no AI)</button>
+  <button class="btn" id="multiBtn" type="button">Playtest several decks</button>
   <button class="btn" id="stop" type="button" hidden>Stop</button>
   <ul class="steps" id="steps"></ul>
   <div class="err" id="err" role="alert"></div>
@@ -710,6 +723,7 @@ Commander on the first line, or under a “Commander” heading."></textarea>
   <div id="endBox"></div>
   <div class="alog" id="alog"></div>
 </div></section>
+<section id="batchView" hidden></section>
 <div id="res">
   <section class="band"><div class="wrap" id="band"></div></section>
   <div class="tocw"><nav class="wrap toc"><a href="#s-coach">Upgrades</a><a href="#s-games">Games</a><a href="#s-cards">Card performance</a><a href="#s-gold">Consistency</a></nav></div>
@@ -1197,7 +1211,7 @@ function paintDecks(){
   $('#dkCount').textContent=list.length?`${list.length} deck${list.length>1?'s':''}`:'';
   const ready=list.filter(x=>x.deck);
   $('#dkAll').checked=ready.length>0&&ready.every(x=>picked.has(x.id));$('#dkAll').disabled=!ready.length;
-  const n=picked.size;$('#dkGo').disabled=!n;$('#dkGo').textContent=n?`Analyze selected (${n})`:'Analyze selected';
+  const n=picked.size;$('#dkGo').disabled=!n;$('#dkGo').textContent=n?`Analyze selected (${n})`:'Analyze selected';$('#dkPlay').disabled=!n;$('#dkPlay').textContent=n?`Playtest selected (${n})`:'Playtest selected';
   if(!list.length){L2.innerHTML='<p class="dkempty">No decks yet. Build one by chatting, or press Import deck.</p>';return}
   L2.innerHTML=list.map(x=>{
     const id=esc(x.id),cur=st.id===x.id,has=!!x.deck;
@@ -1207,11 +1221,11 @@ function paintDecks(){
       <span class="dkmain">${renaming===x.id?`<span class="dkren"><input class="dkname" value="${esc(deckName(x))}" aria-label="Deck name" maxlength="80"><button type="button" class="dkok" data-act="ren-save">Save</button><button type="button" data-act="ren-cancel">Cancel</button></span>`:`<b>${esc(deckName(x))}${cur?' <i>open</i>':''}</b>`}
         <small>${has?esc(x.deck.commander||'No commander')+' · '+deckCount(x)+' cards':'No deck yet'}${x.updated?' · '+esc(when(x.updated)):''}</small></span>
       <span class="dkbtns"><button type="button" data-act="open">${cur?'Opened':'Open'}</button><span class="dkm"><button type="button" class="dkdots" data-act="menu" aria-haspopup="true" aria-expanded="${openMenu===x.id}" aria-label="More for ${esc(deckName(x))}">⋯</button></span></span>
-      ${openMenu===x.id?`<span class="dkpop" role="menu" aria-label="Deck options"><button type="button" role="menuitem" data-act="open">Open</button><button type="button" role="menuitem" data-act="rename">Rename</button><button type="button" role="menuitem" data-act="analyze" ${has?'':'disabled'}>Analyze</button><button type="button" role="menuitem" class="dkdanger" data-act="delete">Delete</button></span>`:''}
+      ${openMenu===x.id?`<span class="dkpop" role="menu" aria-label="Deck options"><button type="button" role="menuitem" data-act="open">Open</button><button type="button" role="menuitem" data-act="rename">Rename</button><button type="button" role="menuitem" data-act="analyze" ${has?'':'disabled'}>Analyze</button><button type="button" role="menuitem" data-act="playtest" ${has?'':'disabled'}>Playtest</button><button type="button" role="menuitem" class="dkdanger" data-act="delete">Delete</button></span>`:''}
     </div>`}).join('');
   if(renaming){const i=L2.querySelector('.dkname');if(i){i.focus();i.select()}}
 }
-function openDecks(selectMode){openMenu=null;confirmDel=null;renaming=null;paintDecks();$('#dkDlg').showModal();$('#dkHint').hidden=!selectMode}
+function openDecks(mode){openMenu=null;confirmDel=null;renaming=null;paintDecks();$('#dkDlg').showModal();const h=$('#dkHint');h.hidden=!mode;if(mode)h.textContent=mode==='playtest'?'Tick the decks you want to playtest, then press Playtest selected.':'Tick the decks you want to analyze, then press Analyze selected.'}
 function openDeck(id){const x=saved[id];if(!x)return;if(busy)ctrl?.abort();st=JSON.parse(JSON.stringify(x));st.removed=st.removed||[];st.suggestions=st.suggestions||[];st.messages=st.messages||[];renderAll();setTab(st.deck?'deck':'chat');$('#dkDlg').close();toast('Opened '+deckName(x)+'.')}
 function doRename(id,val){
   const x=saved[id];val=String(val||'').trim().slice(0,80);renaming=null;if(!x||!val){paintDecks();return}
@@ -1224,6 +1238,13 @@ function doDelete(id){
   const x=saved[id];if(!x)return;const nm=deckName(x);confirmDel=null;removeDoc(id);
   if(st.id===id){if(busy)ctrl?.abort();st=fresh();renderAll()}
   paintDecks();toast('Deleted '+nm+'.');
+}
+function playtestPicked(ids){
+  const list=ids.map(id=>saved[id]).filter(x=>x&&x.deck&&x.deck.cards.length);
+  if(!list.length){toast('Pick at least one deck that has cards.');return}
+  $('#dkDlg').close();
+  const decks=list.map(x=>({...forgePayload(x.deck),forgeId:x.id,name:deckName(x)}));
+  MTG.show('proving');setTimeout(()=>MTG.h.provingBatch&&MTG.h.provingBatch({decks}),20);
 }
 function analyzePicked(ids){
   const list=ids.map(id=>saved[id]).filter(x=>x&&x.deck&&x.deck.cards.length);
@@ -1247,6 +1268,7 @@ $('#dkList').addEventListener('click',e=>{
   if(act==='del-yes')return doDelete(id);
   if(act==='del-no'){confirmDel=null;return paintDecks()}
   if(act==='analyze')return analyzePicked([id]);
+  if(act==='playtest')return playtestPicked([id]);
 });
 $('#dkList').addEventListener('keydown',e=>{
   if(e.target.classList.contains('dkname')){if(e.key==='Enter'){e.preventDefault();doRename(e.target.closest('.dkrow').dataset.id,e.target.value)}if(e.key==='Escape'){e.preventDefault();e.stopPropagation();renaming=null;paintDecks()}}
@@ -1254,8 +1276,9 @@ $('#dkList').addEventListener('keydown',e=>{
 });
 $('#dkAll').addEventListener('change',e=>{deckList().filter(x=>x.deck).forEach(x=>{if(e.target.checked)picked.add(x.id);else picked.delete(x.id)});paintDecks()});
 $('#dkGo').addEventListener('click',()=>analyzePicked([...picked]));
+$('#dkPlay').addEventListener('click',()=>playtestPicked([...picked]));
 $('#dkDlg').addEventListener('click',e=>{if(e.target===$('#dkDlg'))$('#dkDlg').close();else if(openMenu&&!e.target.closest('.dkm,.dkpop')){openMenu=null;paintDecks()}});
-MTG.on('openDecks',()=>{setTab('deck');openDecks(true)});
+MTG.on('openDecks',m=>{setTab('deck');openDecks(m==='playtest'?'playtest':'analyze')});
 
 /* ---------- boot ---------- */
 setTab('chat');loadLocal();renderAll();
@@ -1340,7 +1363,8 @@ function refreshParse(){
 }
 
 /* ---------- AI ---------- */
-function prompt(cmd,list,gcs){
+function prompt(cmd,list,gcs){/*SPEED1*/
+  const miss=list.filter(c=>!Scry.info(c.name)&&!BASICS.has(norm(c.name))).map(c=>c.name);
   return `You are an expert Magic: The Gathering Commander (EDH) deck analyst, like edhcheck.com plus an experienced judge and deckbuilder. Analyze this deck completely and accurately.
 
 Commander(s): ${cmd}
@@ -1362,15 +1386,14 @@ For "bracket.value", judge the deck's intent, speed and consistency; the app sep
 Rules for your answer:
 - Only state facts you are confident about. Use exact English card names from the list.
 - Combos: list every real combo in the deck, infinite or game-winning, including ones that use the commander. Only list combos whose every piece is in the list or is the commander. Explain each step simply.
-- Prices: your best estimate of a typical current USD market price of the cheapest normal printing of each card (basic lands 0). They are estimates; be realistic.
 - Tags for each card, any of: land, ramp, draw, removal, wipe, counter, protection, tutor, wincon, engine, recursion, combo, fastmana, stax, extraturn, mld.
-- Include every card from the list and the commander in "cards" exactly once.
+- In "tags", list each nonland card (and the commander) that has at least one tag, exactly once. Leave out lands and untagged cards. Mana values, types and prices come from Scryfall, so do not give them.
 - Plain text in all strings. No markdown.
 - Write briefly, like notes for a busy player: summary at most 2 short sentences; each gameplan text under 25 words; every reason, strength, weakness, tip and upgrade or budget 'why' under 15 words; each combo 'how' under 30 words; mulligan under 20 words.
 
 Return ONLY one JSON object, no code fences:
-{"name":"evocative nickname for the deck","colors":"WUBRG subset","archetype":"short archetype","summary":"3-4 sentences: what the deck does and how it wins","gameplan":[{"phase":"Early game (turns 1-3)","text":"..."},{"phase":"Mid game","text":"..."},{"phase":"Late game","text":"..."}],"winCons":[{"name":"...","cards":["..."],"how":"..."}],"combos":[{"cards":["A","B"],"result":"e.g. infinite mana / infinite damage, wins the game","infinite":true,"twoCard":true,"intentional":true,"how":"step by step in 1-3 sentences"}],"massLandDenial":["cards"],"extraTurns":["cards"],"chainsExtraTurns":false (true if the deck intends to take more than one extra turn),"bracket":{"value":3,"reasons":["short reason"]},"power":{"score":6.5,"up":["what pushes power up"],"down":["what holds it back"]},"cards":[["Card Name",2,"Creature",1.25,["ramp"]]],"illegal":[{"name":"...","why":"banned / outside color identity / not singleton"}],"salt":{"score":1.5,"cards":["most annoying cards"],"note":"..."},"strengths":["..."],"weaknesses":["..."],"upgrades":[{"add":"card","cut":"card","why":"..."}],"budget":[{"card":"expensive card in deck","swap":"cheaper alternative","save":20,"why":"..."}],"mulligan":"what a keepable opening hand looks like","tips":["how to pilot it well"]}
-In "cards" each entry is [name, mana value, main card type (Creature, Instant, Sorcery, Artifact, Enchantment, Planeswalker, Land, Battle), estimated USD price, tags]. power.score is 1-10 with one decimal. salt.score is 0-4. Give 5 upgrades and up to 5 budget swaps.`;
+{"name":"evocative nickname for the deck","colors":"WUBRG subset","archetype":"short archetype","summary":"3-4 sentences: what the deck does and how it wins","gameplan":[{"phase":"Early game (turns 1-3)","text":"..."},{"phase":"Mid game","text":"..."},{"phase":"Late game","text":"..."}],"winCons":[{"name":"...","cards":["..."],"how":"..."}],"combos":[{"cards":["A","B"],"result":"e.g. infinite mana / infinite damage, wins the game","infinite":true,"twoCard":true,"intentional":true,"how":"step by step in 1-3 sentences"}],"massLandDenial":["cards"],"extraTurns":["cards"],"chainsExtraTurns":false (true if the deck intends to take more than one extra turn),"bracket":{"value":3,"reasons":["short reason"]},"power":{"score":6.5,"up":["what pushes power up"],"down":["what holds it back"]},"tags":[["Card Name",["ramp","draw"]]]${miss.length?',"extra":[["Card Name",2,"Creature",1.25]]':''},"illegal":[{"name":"...","why":"banned / outside color identity / not singleton"}],"salt":{"score":1.5,"cards":["most annoying cards"],"note":"..."},"strengths":["..."],"weaknesses":["..."],"upgrades":[{"add":"card","cut":"card","why":"..."}],"budget":[{"card":"expensive card in deck","swap":"cheaper alternative","save":20,"why":"..."}],"mulligan":"what a keepable opening hand looks like","tips":["how to pilot it well"]}
+In "tags" each entry is [name, tags].${miss.length?` Scryfall has no data for these cards, so give each in "extra" as [name, mana value, main card type, estimated typical USD price]: ${miss.join('; ')}.`:''} power.score is 1-10 with one decimal. salt.score is 0-4. Give 5 upgrades and up to 5 budget swaps.`;
 }
 function parseJSON(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<=a)return null;try{return JSON.parse(t.slice(a,b+1))}catch(e){return null}}
 
@@ -1391,14 +1414,28 @@ async function analyze(){
   $('#progTxt').textContent='Reading the deck…';
   try{
     if(!(window.mtHasAI&&mtHasAI())||quickNext){quickNext=false;cur={id:uid(),forgeId:pendingForge,created:Date.now(),updated:Date.now(),commander:cmd,list:all,gcs,sf,r:quickReport(cmd,all),qa:[]};persist();renderReport();return}
-    const res=await sample(prompt(cmd,all,gcs),{modelTier:'complex',cache:false,onText:({text})=>{const n=(text.match(/\],\s*\[/g)||[]).length;$('#progTxt').textContent=text.includes('"cards"')?`Pricing and tagging cards… ${n+1} of ${all.length}`:text.includes('"combos"')?'Hunting for combos…':'Working out the game plan…'}});
+    const res=await sample(prompt(cmd,all,gcs),{modelTier:'complex',cache:false,onText:({text})=>{const n=(text.match(/\],\s*\[/g)||[]).length;$('#progTxt').textContent=text.includes('"tags"')?`Tagging cards… ${n+1}`:text.includes('"combos"')?'Hunting for combos…':'Working out the game plan…'}});
     const r=parseJSON(res.text||'');
-    if(!r||!Array.isArray(r.cards))throw{code:'parse'};
+    if(!r||!(Array.isArray(r.cards)||r.tags))throw{code:'parse'};
+    if(!Array.isArray(r.cards))r.cards=mergeCards(r,all);
     cur={id:uid(),forgeId:pendingForge,created:Date.now(),updated:Date.now(),commander:cmd,list:all,gcs,sf,r,qa:[],truncated:!!res.truncated};
     persist();renderReport();
   }catch(e){
     err.textContent=e?.code==='not_granted'?'Switch on an AI in Menu (free options available), or press Quick check (no AI).':e?.code==='rate_limited'?'The AI is busy or out of free requests. Try again later, or press Quick check (no AI).':e?.code==='parse'?'The analysis came back incomplete. Press Analyze to try again.':'Something went wrong reaching the AI. Press Analyze to try again.';
   }finally{busy=false;$('#go').disabled=false;$('#prog').classList.remove('on')}
+}
+
+/* the AI gives only tags; mana value, type and price come from Scryfall */
+function mergeCards(r,all){
+  const tg={},ex={};
+  if(Array.isArray(r.tags))r.tags.forEach(t=>{if(Array.isArray(t)&&t[0])tg[norm(String(t[0]))]=L(t[1]).map(String)});
+  else if(r.tags&&typeof r.tags==='object')Object.entries(r.tags).forEach(([k,v])=>tg[norm(k)]=L(v).map(String));
+  L(r.extra).forEach(e=>{if(Array.isArray(e)&&e[0])ex[norm(String(e[0]))]=e});
+  delete r.tags;delete r.extra;
+  return all.map(c=>{const k=norm(c.name),i=Scry.info(c.name),e=ex[k],basic=BASICS.has(k);
+    const type=i?Scry.mainType(i.type):e?String(e[2]||''):basic?'Land':'';
+    const tags=tg[k]||(/land/i.test(type)?['land']:[]);
+    return[c.name,i?Math.round(i.mv||0):e?parseInt(e[1])||0:0,type,basic?0:i?i.usd:e?parseFloat(e[3]):null,tags]});
 }
 
 /* ---------- derived numbers ---------- */
@@ -1723,6 +1760,7 @@ function scopePayload(){
   return{from:'Deckscope',forgeId:cur.forgeId||null,name:cur.r.name||'',commander:cur.commander,cmdMv:cmdRow?.mv||0,colors:cur.r.colors||'',cards:d.rows.filter(x=>!cn.includes(norm(x.name))).map(x=>({name:x.name,qty:x.qty,type:x.type,mv:x.mv,role:(x.tags||[]).join(', ')}))};
 }
 const scopeRecords=need=>Object.values(saved).filter(v=>v&&v.r&&!v.r.quick&&need(v)).map(v=>({...v,names:(v.list||[]).map(c=>c.name)}));
+MTG.provide('scopeBracket',(cmd,forgeId,names)=>{const x=MTG.pick(scopeRecords(v=>v.r&&v.r.bracket),cmd,forgeId,names);return x?{when:x.updated,bracket:derive(x).b}:null});
 MTG.provide('scopeBudget',(cmd,forgeId,names)=>{const x=MTG.pick(scopeRecords(v=>L(v.r.budget).length),cmd,forgeId,names);return x?{when:x.updated,items:L(x.r.budget)}:null});
 MTG.provide('scopeRecs',(cmd,forgeId,names)=>{const x=MTG.pick(scopeRecords(v=>L(v.r.upgrades).length),cmd,forgeId,names);
   return x?{when:x.updated,items:[...L(x.r.upgrades).map(u=>({add:u.add,cut:u.cut,why:u.why,from:'Analyze'}))]}:null});
@@ -1806,18 +1844,23 @@ async function ask(p,tries=2,onText,onRetry){
 }
 const deckText=r=>r.list.map(c=>c.qty+' '+c.name).join('\n');
 
-/* ---------- step 1: read the deck ---------- */
+/* ---------- step 1: read the deck (SPEED1: Scryfall data, the AI only judges the bracket) ---------- */
+let bracketP=null;
 async function readDeck(r){
-  const j=await ask(`You are a Magic: The Gathering rules expert. For every card in this Commander deck, give its data.
+  const names=[...r.commander.split(' + '),...r.list.map(c=>c.name)];
+  let linked=null;try{linked=typeof MTG!=='undefined'&&MTG.get?MTG.get('scopeBracket',r.commander,r.forgeId||null,r.list.map(c=>c.name)):null}catch(e){}
+  const bq=linked&&linked.bracket?Promise.resolve(linked.bracket):ask(`You are a Magic: The Gathering Commander expert. Judge this deck's Commander bracket under the December 2026 rules: 1 Exhibition, 2 Battlecruiser, 3 Clash = up to 3 Game Changers with no fast-mana Game Changers and no two-card combos, 4 High-Power = up to 6 Game Changers, combos allowed, 5 Unlimited (cEDH, mass land denial).
 Commander: ${r.commander}
 ${deckText(r)}
 
-Return ONLY JSON: {"bracket":1-5 (your honest estimate of this deck's Commander bracket under the December 2026 rules: 1 Exhibition, 2 Battlecruiser, 3 Clash = up to 3 Game Changers with no fast mana and no two-card combos, 4 High-Power = up to 6 Game Changers, 5 Unlimited),"cards":[["Card Name",manaValue,"Land|Creature|Instant|Sorcery|Artifact|Enchantment|Planeswalker|Battle",mana,["tags"]]]}
-"mana" = how much extra mana per turn the card gives once it is on the battlefield or resolved (Llanowar Elves 1, Sol Ring 2, Cultivate 1, Arcane Signet 1, lands 0, everything else 0). Tags any of: ramp, draw, removal, wipe, counter, protection, tutor, wincon, engine. Include the commander and every card exactly once.`);
-  const info={};L(j.cards).forEach(c=>{if(Array.isArray(c)&&c[0])info[norm(c[0])]={mv:Math.max(0,parseInt(c[1])||0),type:String(c[2]||''),mana:Math.max(0,Math.min(5,parseInt(c[3])||0)),tags:L(c[4]).map(String)}});
-  try{await Scry.get([...r.commander.split(' + '),...r.list.map(c=>c.name)])}catch(x){}
-  [...r.commander.split(' + ').map(n=>({name:n})),...r.list].forEach(c=>{const s=Scry.info(c.name);if(!s)return;const k=norm(c.name);info[k]=info[k]||{mana:0,tags:[]};info[k].mv=Math.round(s.mv);info[k].type=Scry.mainType(s.type)});
-  r.info=info;r.bracket=Math.min(5,Math.max(1,parseInt(j.bracket)||3));
+Return ONLY JSON: {"bracket":3}`,2).then(j=>parseInt(j.bracket)).catch(()=>3);
+  r.bracket=3;
+  bracketP=bq.then(b=>{r.bracket=Math.min(5,Math.max(1,parseInt(b)||3));return r.bracket});
+  try{await Scry.get(names)}catch(x){}
+  const info={};
+  [...r.commander.split(' + ').map(n=>({name:n})),...r.list].forEach(c=>{const s=Scry.info(c.name);if(!s)return;const m=manaOf(s);info[norm(c.name)]={mv:Math.round(s.mv),type:Scry.mainType(s.type),mana:m,tags:m?['ramp']:[]}});
+  r.info=info;
+  if(r.opts.power==='Match my deck'){await bracketP;bracketP=null}
 }
 const inf=(r,n)=>r.info[norm(n)]||{mv:BASICS.has(norm(n))?0:3,type:BASICS.has(norm(n))?'Land':'',mana:0,tags:[]};
 const isLand=(r,n)=>/land/i.test(inf(r,n).type);
@@ -1952,12 +1995,16 @@ function replay(i){
 }
 
 /* ---------- step 3: games ---------- */
-async function playGame(r,i){
+function prepGame(r,i){
   const{hand,draws,bottom,mulls}=mulligan(r,library(r));
   const first=rnd(2)===0;const pod=r.opts.table==='4-player pod';
   const ob=r.opts.power==='Match my deck'?r.bracket:parseInt(r.opts.power);
   const style=r.opts.style==='Mixed'?['Aggro','Midrange','Control','Combo','Value'][rnd(5)]:r.opts.style;
-  if(live)viewerStart({n:i+1,first,hand,mulls,pod,style,ob,commander:r.commander});
+  return{n:i+1,hand,draws,bottom,mulls,first,pod,ob,style,commander:r.commander};
+}
+async function playGame(r,i,stream=true,m=null){
+  m=m||prepGame(r,i);const{hand,draws,bottom,mulls,first,pod,ob,style}=m;const show=stream&&live;
+  if(show)viewerStart(m);
   const g=await ask(`You are simulating a game of Magic: The Gathering Commander as a strong, rules-accurate player piloting every deck. Play a realistic game and report it.
 
 YOUR DECK (the player's) — Commander: ${r.commander}
@@ -1975,9 +2022,9 @@ Rules: track lands, mana, life (40 each), commander damage (21), combat, removal
 Return ONLY JSON, no code fences:
 {"opponents":[{"commander":"...","style":"..."}],"turns":[{"t":1,"drew":"card(s) the player drew this turn, or empty","you":"what the player did, under 30 words","opp":"what the opponent(s) did, under 35 words","life":{"you":40,"opp":[40${pod?',40,40':''}]},"board":{"you":["the player's permanents on the battlefield at end of this round, lands summarised as e.g. '5 lands', max 10, most important first"],"opp":[[${pod?'"opponent 1 permanents"],["opponent 2"],["opponent 3"':'"opponent permanents, same style, max 8"'}]]}}],
 Write "opponents" first and then each turn in order, so the game can be shown live as you write it."winner":"you|opponent|none","winTurn":7,"ending":"1-2 sentences on how it ended","mvp":["player's cards that mattered most"],"stuck":["player's cards that were drawn but stuck or useless"],"missing":["what the player's deck needed and lacked"],"keyMoments":["2-4 turning points"],"grade":"A-F for how the player's deck performed"}`,2,
-  text=>{if(!live)return;if(!V.opps){const o=extractOpps(text);if(o)viewerOpps(o)}const t=extractTurns(text);for(let k=V.q.length;k<t.length;k++)V.q.push(t[k])},
-  ()=>{if(live)viewerReset()});
-  g.first=first;g.mulls=mulls;g.hand=hand;g.style=style;g.ob=ob;g.n=i+1;
+  text=>{if(!show)return;if(!V.opps){const o=extractOpps(text);if(o)viewerOpps(o)}const t=extractTurns(text);for(let k=V.q.length;k<t.length;k++)V.q.push(t[k])},
+  ()=>{if(show)viewerReset()});
+  g.pod=pod;g.first=first;g.mulls=mulls;g.hand=hand;g.style=style;g.ob=ob;g.n=i+1;
   return g;
 }
 
@@ -2012,6 +2059,30 @@ async function start(){
   if(!(window.mtHasAI&&mtHasAI())||quickNext){quickNext=false;run.quick=true;await quickRun();return}
   await go(+pick.games,true);
 }
+const PAR=3;
+function setGameSteps(n,done){$('#steps').innerHTML=STEPS(n).map((s,i)=>{const c=i<2||(i<2+n&&i-2<done)?'done':i<2+n?'now':'';return`<li class="${c}">${esc(i>=2&&i<2+n&&c==='now'&&done===0&&i===2?s+' (up to '+Math.min(PAR,n)+' at once)':s)}</li>`}).join('')}
+async function playParallel(n,start){
+  const out=[];let next=0,done=0,firstErr=null;setGameSteps(n,0);
+  const base=run.games.slice();
+  const worker=async()=>{while(next<n&&!ctrl.signal.aborted){const k=next++;
+    try{out[k]=await playGame(run,start+k,false)}catch(e){if(e?.name==='AbortError'||ctrl.signal.aborted)throw e;firstErr=firstErr||e;continue}
+    done++;setGameSteps(n,done);run.games=base.concat(out.filter(Boolean));run.updated=Date.now();persist()}};
+  await Promise.all(Array.from({length:Math.min(PAR,n)},worker));
+  run.games=base.concat(out.filter(Boolean));
+  if(firstErr&&run.games.length===base.length)throw firstErr;
+  if(firstErr)toast('One game didn’t finish, so the report uses the others.');
+}
+async function playWatched(n,start){
+  let nextP=null,nextM=null;
+  for(let i=0;i<n;i++){
+    setSteps(n,2+i);let g;
+    if(nextP){viewerStart(nextM);g=await nextP;nextP=null;if(g.opponents)viewerOpps(g.opponents)}
+    else g=await playGame(run,start+i,true);
+    run.games.push(g);run.updated=Date.now();persist();
+    if(i+1<n){nextM=prepGame(run,start+i+1);nextP=playGame(run,start+i+1,false,nextM);nextP.catch(()=>{})}
+    viewerFinish(g);await viewerDrain();
+  }
+}
 async function go(n,fresh){
   busy=true;ctrl=new AbortController();$('#go').disabled=true;$('#stop').hidden=false;
   live=run.opts.watch!=='Results only';replaying=false;
@@ -2019,11 +2090,8 @@ async function go(n,fresh){
   try{
     if(fresh){setSteps(n,0);await readDeck(run);setSteps(n,1);await new Promise(r=>setTimeout(r,30));goldfish(run);}
     const start=run.games.length;V.total=start+n;
-    for(let i=0;i<n;i++){
-      setSteps(n,2+i);
-      const g=await playGame(run,start+i);run.games.push(g);run.updated=Date.now();persist();
-      if(live){viewerFinish(g);await viewerDrain()}
-    }
+    if(live)await playWatched(n,start);else await playParallel(n,start);
+    if(bracketP){await bracketP;bracketP=null}
     setSteps(n,2+n);if(live)viewerStatus('All games played. The coach is writing your report…');
     await coach(run);setSteps(n,3+n);
     run.updated=Date.now();persist();hideArena();renderRes();
@@ -2052,6 +2120,8 @@ function lifeSVG(g){
   return`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Life totals by turn"><line x1="0" x2="${W}" y1="${H-4}" y2="${H-4}" stroke="var(--line)"/>${s}</svg>`;
 }
 function renderRes(){
+  if(batchMode)return;
+  $('#batchView').hidden=true;
   R.querySelectorAll('.toc a').forEach(a=>a.hidden=false);
   const r=run,G=r.games,w=G.filter(g=>g.winner==='you').length,l=G.filter(g=>g.winner==='opponent').length,nr=G.length-w-l;
   const wt=G.filter(g=>g.winner==='you').map(g=>+g.winTurn).filter(Boolean);const avgW=wt.length?(wt.reduce((a,b)=>a+b,0)/wt.length).toFixed(1):'–';
@@ -2093,7 +2163,7 @@ function renderRes(){
   if(r.quick)quickTrim();
   renderSaved();R.scrollTo(0,0);
 }
-function showSetup(){$('#res').classList.remove('on');$('#setup').style.display='';R.scrollTo(0,0)}
+function showSetup(){if(batchMode)return;$('#batchView').hidden=true;$('#res').classList.remove('on');$('#setup').style.display='';R.scrollTo(0,0)}
 
 /* ---------- test hands without AI ---------- */
 function manaOf(s){
@@ -2172,6 +2242,66 @@ R.addEventListener('click',async e=>{
   if(e.target.id==='copy'){const t=L(run.coach?.upgrades).map(u=>`+ ${u.add}  /  - ${u.cut}  (${u.why})`).join('\n')||'No upgrades yet.';try{await navigator.clipboard.writeText(t);toast('Upgrade list copied.')}catch(err){toast('Couldn’t copy here. Try opening the page in its own tab.')}}
 });
 
+/* ---------- playtest several decks in a row, then compare them ---------- */
+let batchMode=false,batch=null;
+function showBatch(){$('#setup').style.display='none';$('#res').classList.remove('on');hideArena();$('#batchView').hidden=false;R.scrollTo(0,0)}
+function batchOpts(){const o={...pick,watch:'Results only'};return o}
+function paintBatch(){
+  const B=$('#batchView'),rows=batch?batch.rows:[];
+  const done=rows.filter(r=>r.status==='done').length,failed=rows.filter(r=>r.status==='failed').length,running=batch&&batch.running;
+  const at=rows.findIndex(r=>r.status==='running');
+  const o=batch?batch.opts:batchOpts();
+  const cell=r=>{
+    if(r.status!=='done')return`<td colspan="5" class="bst ${r.status}">${r.status==='running'?esc(r.note||'Playing…'):r.status==='waiting'?'Waiting':r.status==='stopped'?'Skipped':'Didn’t finish: '+esc(r.err||'try again')}</td>`;
+    const x=saved[r.id];if(!x)return'<td colspan="5">Saved playtest not found</td>';
+    const G=L(x.games),w=G.filter(g=>g.winner==='you').length,l=G.filter(g=>g.winner==='opponent').length;
+    const wt=G.filter(g=>g.winner==='you').map(g=>+g.winTurn).filter(Boolean);
+    const rating=parseFloat(x.coach?.rating);
+    return`<td>${G.length?`<b>${w}–${l}</b>${G.length-w-l?` <small>(${G.length-w-l} no result)</small>`:''}<br><small>${Math.round(w/G.length*100)}% wins</small>`:'<small>Test hands only</small>'}</td><td class="num">${wt.length?(wt.reduce((a,b)=>a+b,0)/wt.length).toFixed(1):'–'}</td><td class="num">${isFinite(rating)?rating.toFixed(1):'–'}</td><td class="num">${x.gold?x.gold.keep7+'%':'–'}</td><td><button type="button" class="btn bopen" data-id="${esc(r.id)}">Open</button></td>`;
+  };
+  B.innerHTML=`<div class="wrap bwrap">
+    <div class="bhead"><div><h2>${running?`Playtesting ${rows.length} decks`:`${done} of ${rows.length} decks playtested`}</h2>
+    <p class="lead">${running?`Working on ${at+1} of ${rows.length}. Each deck plays ${esc(o.games)} game${o.games==='1'?'':'s'} (${esc(o.table)}, opponents: ${esc(o.power)}), shown as results only so it goes faster. Each deck is saved as it finishes.`:failed?'Some decks didn’t finish. Run them again from My decks in Build.':'Tap Open on any deck for its games and the coach’s report.'}</p></div>
+    <div class="bacts">${running?'<button type="button" class="btn" id="bStop">Stop after this deck</button>':'<button type="button" class="btn" id="bMore">Pick other decks</button><button type="button" class="btn" id="bBack">New playtest</button>'}</div></div>
+    ${running?`<div class="bbar" role="progressbar" aria-valuemin="0" aria-valuemax="${rows.length}" aria-valuenow="${done+failed}"><i style="width:${Math.round((done+failed+.5)/rows.length*100)}%"></i></div>`:''}
+    <table class="stack btab"><thead><tr><th>Deck</th><th>Record</th><th class="num">Avg win turn</th><th class="num">Coach rating</th><th class="num">Keeps 7</th><th></th></tr></thead>
+    <tbody>${rows.map(r=>`<tr><td><b>${esc(r.p.name||r.p.commander)}</b><br><small>${esc(r.p.commander)}</small></td>${cell(r)}</tr>`).join('')}</tbody></table>
+    ${!running&&done>1?'<p class="hint">Games are AI simulations with your real shuffled decks, so a few games give a rough picture, not a final verdict.</p>':''}
+  </div>`;
+}
+async function runBatch(decks){
+  if(busy||(batch&&batch.running)){toast('A playtest is already running.');return}
+  const keep=pick;
+  batch={running:true,stop:false,opts:batchOpts(),rows:decks.map(p=>({p,status:'waiting'}))};
+  showBatch();paintBatch();
+  for(const row of batch.rows){
+    if(batch.stop){row.status='stopped';continue}
+    row.status='running';row.note='Playing…';paintBatch();
+    $('#err').textContent='';
+    $('#list').value=MTG.text(row.p);refreshParse();
+    const o=[...$('#cmdSel').options].find(x=>x.value===row.p.commander);if(o)$('#cmdSel').value=row.p.commander;
+    pendingForge=row.p.forgeId||null;quickNext=false;run=null;pick={...batch.opts};
+    const t0=Date.now();batchMode=true;
+    const tick=setInterval(()=>{const li=[...$('#steps').querySelectorAll('li')];const now=li.filter(x=>x.classList.contains('now')).map(x=>x.textContent);const d=li.filter(x=>x.classList.contains('done')).length;const n=Math.max(0,li.length-3);const g=li.slice(2,2+n).filter(x=>x.classList.contains('done')).length;
+      const note=!now.length?'Playing…':/coach/i.test(now[0])?'Writing the coach’s report…':/Playing/.test(now[0])?`Playing games… ${g} of ${n} done`:now[0]+'…';if(note!==row.note){row.note=note;paintBatch()}},700);
+    try{await start()}catch(e){}
+    clearInterval(tick);batchMode=false;pick=keep;
+    if(run&&run.created>=t0&&run.gold){row.status='done';row.id=run.id}
+    else{row.status='failed';row.err=$('#err').textContent||'Something went wrong'}
+    paintBatch();
+  }
+  batch.running=false;run=null;renderSaved();paintBatch();
+  const ok=batch.rows.filter(r=>r.status==='done').length;
+  toast(`Finished: ${ok} of ${batch.rows.length} decks playtested.`);
+}
+$('#batchView').addEventListener('click',e=>{
+  const o=e.target.closest('.bopen');if(o&&saved[o.dataset.id]){run=JSON.parse(JSON.stringify(saved[o.dataset.id]));renderRes();return}
+  if(e.target.id==='bStop'&&batch){batch.stop=true;e.target.disabled=true;e.target.textContent='Stopping after this deck…';return}
+  if(e.target.id==='bBack'){$('#batchView').hidden=true;run=null;$('#list').value='';refreshParse();$('#steps').innerHTML='';renderSaved();showSetup();return}
+  if(e.target.id==='bMore'){MTG.show('forge');MTG.h.openDecks&&MTG.h.openDecks('playtest');return}
+});
+$('#multiBtn').addEventListener('click',()=>{MTG.show('forge');MTG.h.openDecks&&MTG.h.openDecks('playtest')});
+MTG.on('provingBatch',p=>runBatch(p.decks||[]));
 /* ---------- hand-offs between tabs ---------- */
 function provPayload(){
   const ci=run.info||{};const cm=ci[norm(run.commander.split(' + ')[0])]||{};
