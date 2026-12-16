@@ -641,7 +641,12 @@ const TABS={forge:'build',scope:'analyze',proving:'playtest'};
 const KEYS=Object.fromEntries(Object.entries(TABS).map(([k,v])=>[v,k]));
 window.MTG={h:{},
   on(k,f){this.h[k]=f},
-  p:{},provide(k,f){this.p[k]=f},get(k,...a){try{return this.p[k]?this.p[k](...a):null}catch(e){return null}},
+  p:{},provide(k,f){this.p[k]=f},
+  names(list){const B=/^(snow-covered )?(plains|island|swamp|mountain|forest|wastes)$/;return new Set((list||[]).map(n=>String(n).toLowerCase().trim()).filter(n=>n&&!B.test(n)))},
+  overlap(a,b){a=this.names(a);b=this.names(b);if(!a.size||!b.size)return 0;let i=0;a.forEach(x=>{if(b.has(x))i++});return i/Math.max(a.size,b.size)},
+  pick(records,cmd,forgeId,names){const ck=String(cmd||'').toLowerCase().trim();const byTime=(a,b)=>(b.updated||0)-(a.updated||0);
+    if(forgeId){const mine=records.filter(r=>r.forgeId===forgeId).sort(byTime);if(mine.length)return mine[0]}
+    return records.filter(r=>!r.forgeId&&String(r.commander||'').toLowerCase().trim()===ck&&this.overlap(r.names,names)>=0.8).sort(byTime)[0]||null},get(k,...a){try{return this.p[k]?this.p[k](...a):null}catch(e){return null}},
   text(p){return['1 '+p.commander,...(p.cards||[]).map(c=>c.qty+' '+c.name)].join('\n')},
   show(k,push){document.querySelectorAll('.app').forEach(a=>a.classList.toggle('on',a.id==='app-'+k));document.querySelectorAll('.gt button').forEach(b=>b.setAttribute('aria-current',b.dataset.k===k?'page':'false'));try{localStorage.setItem('mtgtools.tab',k)}catch(e){}const sh=this.h['show:'+k];if(sh)try{sh()}catch(e){}if(push!==false&&location.hash!=='#'+TABS[k])history.replaceState(null,'','#'+TABS[k])},
   send(k,p,auto){this.show(k);const f=this.h[k];if(f)setTimeout(()=>f({...p,auto:!!auto}),20)}
@@ -917,8 +922,8 @@ $('#deckPane').addEventListener('click',async e=>{
     if(!recs.length){toast('No suggestions yet for this deck. Press Analyze it or Playtest it first, then come back.');return}
     $('#input').value='Add these suggestions from my analysis and playtests, keeping the deck at '+(/commander/i.test(st.deck.format)?'100':'the right number of')+' cards. Skip any that don’t fit what I want, and tell me what you changed:\n'+recs.map(u=>`- Add ${u.add}${u.cut?', cut '+u.cut:''}${u.why?' ('+u.why+')':''} [from ${u.from}]`).join('\n');
     autosize();setTab('chat');$('#input').focus();toast(recs.length+' suggestion'+(recs.length>1?'s':'')+' added to the message box. Edit them if you like, then press Send.');return}
-  if(e.target.id==='toScope'){MTG.send('scope',forgePayload(st.deck),true);return}
-  if(e.target.id==='toProving'){MTG.send('proving',forgePayload(st.deck));return}
+  if(e.target.id==='toScope'){MTG.send('scope',{...forgePayload(st.deck),forgeId:st.id},true);return}
+  if(e.target.id==='toProving'){MTG.send('proving',{...forgePayload(st.deck),forgeId:st.id});return}
   if(e.target.id==='checkBtn'){send('Please check this deck carefully: exact card count for the format, legality, color identity, any misspelled or non-existent card names, and whether the mana base supports the colors. Fix anything wrong and tell me what you changed.');if(matchMedia('(max-width:900px)').matches)setTab('chat')}
 });
 $('#newBtn').addEventListener('click',()=>{if(busy)ctrl?.abort();st=fresh();picks={format:null,budget:null,power:null};renderAll();setTab('chat');$('#input').focus()});
@@ -930,7 +935,7 @@ $('#tDeck').addEventListener('click',()=>setTab('deck'));
 /* ---------- hand-offs between tabs ---------- */
 function cheaperMsg(d){
   const cmd=forgePayload(d).commander,have=new Set(d.cards.map(c=>c.name.toLowerCase()));
-  const b=MTG.get('scopeBudget',cmd);
+  const b=MTG.get('scopeBudget',cmd,st.id,d.cards.map(c=>c.name));
   const swaps=(b&&Array.isArray(b.items)?b.items:[]).filter(u=>u&&u.card&&u.swap&&have.has(String(u.card).toLowerCase())&&!have.has(String(u.swap).toLowerCase()));
   let m='Make this deck cheaper. Keep the same game plan, keep it at '+(/commander/i.test(d.format)?'100':'the right number of')+' cards, and replace expensive cards with budget cards that do a similar job. Tell me each swap and roughly how much it saves.';
   if(swaps.length)m+='\nStart with these budget swaps from my analysis:\n'+swaps.map(u=>`- Replace ${u.card} with ${u.swap}${isFinite(+u.save)&&+u.save>0?' (saves about $'+Math.round(+u.save)+')':''}`).join('\n')+'\nThen suggest any other expensive cards worth swapping.';
@@ -945,7 +950,8 @@ function recCount(d){const n=gatherRecs(d).length;return n?' ('+n+')':''}
 function gatherRecs(d){
   if(!d)return[];const cmd=forgePayload(d).commander;
   const have=new Set(d.cards.map(c=>c.name.toLowerCase()));const seen=new Set(),out=[];
-  for(const src of['scopeRecs','provingRecs']){const r=MTG.get(src,cmd);if(!r||!Array.isArray(r.items))continue;
+  const names=d.cards.map(c=>c.name);
+  for(const src of['scopeRecs','provingRecs']){const r=MTG.get(src,cmd,st.id,names);if(!r||!Array.isArray(r.items))continue;
     for(const u of r.items){const a=String(u.add||'').trim();const k=a.toLowerCase();if(!a||seen.has(k)||have.has(k))continue;seen.add(k);out.push(u)}}
   return out;
 }
@@ -958,7 +964,10 @@ MTG.on('forge',p=>{
   if(busy)ctrl?.abort();
   /* Reuse the deck you already have for this commander, so suggestions update it instead of starting a new one */
   const ck=String(p.commander||'').toLowerCase().trim();
-  const ex=Object.values(saved).filter(x=>x&&x.deck&&String(x.deck.commander||'').toLowerCase().trim()===ck).sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
+  let ex=p.forgeId&&saved[p.forgeId]&&saved[p.forgeId].deck?saved[p.forgeId]:null;
+  if(!ex){const incoming=(p.cards||[]).map(c=>c.name);let best=null,bs=0;
+    Object.values(saved).forEach(x=>{if(!x||!x.deck||String(x.deck.commander||'').toLowerCase().trim()!==ck)return;const s=MTG.overlap(incoming,x.deck.cards.map(c=>c.name));if(s>bs||(s===bs&&best&&(x.updated||0)>(best.updated||0))){bs=s;best=x}});
+    if(best&&bs>=0.8)ex=best}
   if(ex){
     st=JSON.parse(JSON.stringify(ex));st.removed=st.removed||[];st.suggestions=[];st.messages=st.messages||[];
     renderAll();
@@ -1006,7 +1015,7 @@ const TORD=['Creature','Planeswalker','Battle','Instant','Sorcery','Artifact','E
 const BN=['','Exhibition','Core','Upgraded','Optimized','cEDH'];
 const BASICS=new Set(['plains','island','swamp','mountain','forest','wastes','snow-covered plains','snow-covered island','snow-covered swamp','snow-covered mountain','snow-covered forest']);
 const TAGS=[['land','Lands',36,38],['ramp','Ramp',10,12],['draw','Card draw',10,12],['removal','Removal',8,10],['wipe','Board wipes',2,4],['counter','Counterspells',0,0],['protection','Protection',0,0],['tutor','Tutors',0,0],['wincon','Win conditions',0,0]];
-let quickNext=false;
+let quickNext=false,pendingForge=null;
 let sample=null,db=null,userId=null,busy=false,saved={},cur=null,parsed={cards:[],commanders:[]},sortBy={k:'price',d:-1},saveQ=Promise.resolve(),toastT;
 
 /* ---------- parsing ---------- */
@@ -1104,11 +1113,11 @@ async function analyze(){
   const sf=Object.fromEntries(all.map(c=>{const i=Scry.info(c.name);return[norm(c.name),i?{usd:i.usd,mv:i.mv,type:i.type,leg:i.leg,ci:i.ci,gc:i.gc,found:1}:{found:Scry.missing(c.name)?0:1}]}));
   $('#progTxt').textContent='Reading the deck…';
   try{
-    if(!(window.mtHasAI&&mtHasAI())||quickNext){quickNext=false;cur={id:uid(),created:Date.now(),updated:Date.now(),commander:cmd,list:all,gcs,sf,r:quickReport(cmd,all),qa:[]};persist();renderReport();return}
+    if(!(window.mtHasAI&&mtHasAI())||quickNext){quickNext=false;cur={id:uid(),forgeId:pendingForge,created:Date.now(),updated:Date.now(),commander:cmd,list:all,gcs,sf,r:quickReport(cmd,all),qa:[]};persist();renderReport();return}
     const res=await sample(prompt(cmd,all,gcs),{modelTier:'complex',cache:false,onText:({text})=>{const n=(text.match(/\],\s*\[/g)||[]).length;$('#progTxt').textContent=text.includes('"cards"')?`Pricing and tagging cards… ${n+1} of ${all.length}`:text.includes('"combos"')?'Hunting for combos…':'Working out the game plan…'}});
     const r=parseJSON(res.text||'');
     if(!r||!Array.isArray(r.cards))throw{code:'parse'};
-    cur={id:uid(),created:Date.now(),updated:Date.now(),commander:cmd,list:all,gcs,sf,r,qa:[],truncated:!!res.truncated};
+    cur={id:uid(),forgeId:pendingForge,created:Date.now(),updated:Date.now(),commander:cmd,list:all,gcs,sf,r,qa:[],truncated:!!res.truncated};
     persist();renderReport();
   }catch(e){
     err.textContent=e?.code==='not_granted'?'Switch on an AI in Menu (free options available), or press Quick check (no AI).':e?.code==='rate_limited'?'The AI is busy or out of free requests. Try again later, or press Quick check (no AI).':e?.code==='parse'?'The analysis came back incomplete. Press Analyze to try again.':'Something went wrong reaching the AI. Press Analyze to try again.';
@@ -1353,17 +1362,17 @@ $('#quick').addEventListener('click',()=>{quickNext=true;analyze()});
 function aiHint(){const p=window.mtProvider?mtProvider():null;const el=$('#aiHint');if(!el||!p)return;el.textContent=p.ready?`AI: ${p.name}${p.tag==='Free'?' (free)':''}.`:'No AI switched on, so you’ll get the quick version. For the full version, open Menu and pick a free AI (about two minutes).'}
 window.addEventListener('mt-ai-change',aiHint);setTimeout(aiHint,50);
 
-$('#newBtn').addEventListener('click',()=>{cur=null;$('#list').value='';refreshParse();renderSaved();showInput();$('#list').focus()});
+$('#newBtn').addEventListener('click',()=>{pendingForge=null;cur=null;$('#list').value='';refreshParse();renderSaved();showInput();$('#list').focus()});
 $('#saved').addEventListener('change',e=>{const v=e.target.value;if(v&&saved[v]){cur=JSON.parse(JSON.stringify(saved[v]));cur.qa=cur.qa||[];renderReport()}});
 R.addEventListener('click',async e=>{
   const b=e.target.closest('#tbl th button');
   if(b){const k=b.dataset.k;sortBy=sortBy.k===k?{k,d:-sortBy.d}:{k,d:k==='name'||k==='type'?1:-1};renderTable();return}
-  if(e.target.closest('[data-full]')){if(!(window.mtHasAI&&mtHasAI())){mtOpenSettings('Pick an AI (free options available), press Save, then press Run full analysis again.');return}$('#list').value=cur.list.map(c=>c.qty+' '+c.name).join('\n');refreshParse();const o=[...$('#cmdSel').options].find(x=>x.value===cur.commander);if(o)$('#cmdSel').value=cur.commander;showInput();analyze();return}
+  if(e.target.closest('[data-full]')){if(!(window.mtHasAI&&mtHasAI())){mtOpenSettings('Pick an AI (free options available), press Save, then press Run full analysis again.');return}pendingForge=cur&&cur.forgeId||null;$('#list').value=cur.list.map(c=>c.qty+' '+c.name).join('\n');refreshParse();const o=[...$('#cmdSel').options].find(x=>x.value===cur.commander);if(o)$('#cmdSel').value=cur.commander;showInput();analyze();return}
   if(e.target.id==='toggleAll'){const ds=[...$('#body').querySelectorAll('details.dsec')];const open=!ds.every(x=>x.open);ds.forEach(x=>x.open=open);e.target.textContent=open?'Show less':'Show everything';return}
   const tl=e.target.closest('#toc a');if(tl){const s=$(tl.getAttribute('href'));const dd=s&&s.querySelector('details.dsec');if(dd)dd.open=true}
   if(e.target.id==='dsToProving'){MTG.send('proving',scopePayload());return}
   if(e.target.id==='dsToForge'){const p=scopePayload();const up=L(cur.r.upgrades);if(up.length)p.note='Apply these upgrades from the analysis, keeping the deck at 100 cards:\n'+up.map(u=>`- Add ${u.add}, cut ${u.cut} (${u.why})`).join('\n');MTG.send('forge',p);return}
-  if(e.target.id==='editList'){$('#list').value=cur.list.map(c=>c.qty+' '+c.name).join('\n');refreshParse();showInput();return}
+  if(e.target.id==='editList'){pendingForge=cur&&cur.forgeId||null;$('#list').value=cur.list.map(c=>c.qty+' '+c.name).join('\n');refreshParse();showInput();return}
   if(e.target.id==='copySum'){
     const d=derive(cur),r=cur.r;
     const t=`${r.name||cur.commander} (${cur.commander})\nBracket ${d.b} ${BN[d.b]} · ${r.quick?'':'Power '+(+r.power?.score||0).toFixed(1)+'/10 · '}~${money(d.total)}\n${r.summary||''}\nGame Changers: ${cur.gcs.join(', ')||'none'}\nCombos: ${d.combos.map(c=>L(c.cards).join(' + ')+' → '+c.result).join('; ')||'none'}`;
@@ -1376,14 +1385,15 @@ R.addEventListener('submit',e=>{if(e.target.id==='qaForm'){e.preventDefault();as
 function scopePayload(){
   const d=derive(cur),cn=cur.commander.split(' + ').map(norm);
   const cmdRow=d.rows.find(x=>cn.includes(norm(x.name)));
-  return{from:'Deckscope',name:cur.r.name||'',commander:cur.commander,cmdMv:cmdRow?.mv||0,colors:cur.r.colors||'',cards:d.rows.filter(x=>!cn.includes(norm(x.name))).map(x=>({name:x.name,qty:x.qty,type:x.type,mv:x.mv,role:(x.tags||[]).join(', ')}))};
+  return{from:'Deckscope',forgeId:cur.forgeId||null,name:cur.r.name||'',commander:cur.commander,cmdMv:cmdRow?.mv||0,colors:cur.r.colors||'',cards:d.rows.filter(x=>!cn.includes(norm(x.name))).map(x=>({name:x.name,qty:x.qty,type:x.type,mv:x.mv,role:(x.tags||[]).join(', ')}))};
 }
-MTG.provide('scopeBudget',cmd=>{const k=norm(cmd);const x=Object.values(saved).filter(v=>v&&v.r&&!v.r.quick&&L(v.r.budget).length&&norm(v.commander)===k).sort((a,b)=>(b.updated||0)-(a.updated||0))[0];return x?{when:x.updated,items:L(x.r.budget)}:null});
-MTG.provide('scopeRecs',cmd=>{const k=norm(cmd);const x=Object.values(saved).filter(v=>v&&v.r&&!v.r.quick&&norm(v.commander)===k).sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
+const scopeRecords=need=>Object.values(saved).filter(v=>v&&v.r&&!v.r.quick&&need(v)).map(v=>({...v,names:(v.list||[]).map(c=>c.name)}));
+MTG.provide('scopeBudget',(cmd,forgeId,names)=>{const x=MTG.pick(scopeRecords(v=>L(v.r.budget).length),cmd,forgeId,names);return x?{when:x.updated,items:L(x.r.budget)}:null});
+MTG.provide('scopeRecs',(cmd,forgeId,names)=>{const x=MTG.pick(scopeRecords(v=>L(v.r.upgrades).length),cmd,forgeId,names);
   return x?{when:x.updated,items:[...L(x.r.upgrades).map(u=>({add:u.add,cut:u.cut,why:u.why,from:'Analyze'}))]}:null});
 MTG.on('scope',p=>{
   if(busy){toast('An analysis is already running.');return}
-  $('#list').value=MTG.text(p);refreshParse();
+  $('#list').value=MTG.text(p);refreshParse();pendingForge=p.forgeId||null;
   const o=[...$('#cmdSel').options].find(x=>x.value===p.commander);if(o)$('#cmdSel').value=p.commander;
   cur=null;renderSaved();showInput();
   if(p.auto)analyze();
@@ -1412,7 +1422,7 @@ const BN=['','Exhibition','Core','Upgraded','Optimized','cEDH'];
 const LS='proving.v1';
 const OPT={table:{label:'Table',v:['1 vs 1','4-player pod'],d:'1 vs 1'},power:{label:'Opponent power',v:['Match my deck','1 Exhibition','2 Core','3 Upgraded','4 Optimized','5 cEDH'],d:'Match my deck'},style:{label:'Opponent style',v:['Mixed','Aggro','Midrange','Control','Combo','Stax'],d:'Mixed'},games:{label:'Games',v:['1','3','5'],d:'3'},watch:{label:'Watching',v:['Watch games live','Results only'],d:'Watch games live'}};
 let pick=Object.fromEntries(Object.entries(OPT).map(([k,o])=>[k,o.d]));
-let quickNext=false;
+let quickNext=false,pendingForge=null;
 let sample=null,db=null,userId=null,busy=false,ctrl=null,saved={},run=null,parsed={cards:[],commanders:[]},saveQ=Promise.resolve(),toastT;
 const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -1663,7 +1673,7 @@ async function start(){
   if(!sample){$('#err').textContent='The AI connection isn’t available in this view. Open the page on claude.ai while signed in and try again.';return}
   const cmd=$('#cmdSel').value||parsed.cards[0].name,cn=cmd.split(' + ').map(norm);
   const list=[...parsed.commanders,...parsed.cards].filter(c=>!cn.includes(norm(c.name)));
-  run={id:uid(),created:Date.now(),updated:Date.now(),commander:cmd,list,opts:{...pick},games:[]};
+  run={id:uid(),forgeId:pendingForge,created:Date.now(),updated:Date.now(),commander:cmd,list,opts:{...pick},games:[]};
   if(!(window.mtHasAI&&mtHasAI())||quickNext){quickNext=false;run.quick=true;await quickRun();return}
   await go(+pick.games,true);
 }
@@ -1809,7 +1819,7 @@ function aiHint(){const p=window.mtProvider?mtProvider():null;const el=$('#aiHin
 window.addEventListener('mt-ai-change',aiHint);setTimeout(aiHint,50);
 
 $('#stop').addEventListener('click',()=>ctrl?.abort());
-$('#newBtn').addEventListener('click',()=>{if(busy)ctrl?.abort();run=null;$('#list').value='';refreshParse();$('#steps').innerHTML='';$('#err').textContent='';renderSaved();showSetup()});
+$('#newBtn').addEventListener('click',()=>{pendingForge=null;if(busy)ctrl?.abort();run=null;$('#list').value='';refreshParse();$('#steps').innerHTML='';$('#err').textContent='';renderSaved();showSetup()});
 $('#saved').addEventListener('change',e=>{const v=e.target.value;if(v&&saved[v]&&!busy){run=JSON.parse(JSON.stringify(saved[v]));renderRes()}});
 R.addEventListener('click',async e=>{
   if(e.target.id==='more'&&!busy){go(3,false)}
@@ -1819,7 +1829,7 @@ R.addEventListener('click',async e=>{
   if(e.target.id==='skip'){V.skip=true;V.paused=false;spdBtns();return}
   if(e.target.id==='aStop'){ctrl?.abort();return}
   if(e.target.id==='aBack'){replaying=false;hideArena();renderRes();return}
-  if(e.target.id==='edit'){$('#list').value=(run.commander.split(' + ').map(n=>'1 '+n).join('\n'))+'\n'+deckText(run);refreshParse();$('#cmdSel').value=run.commander;pick={...run.opts};renderOpts();$('#steps').innerHTML='';showSetup()}
+  if(e.target.id==='edit'){pendingForge=run&&run.forgeId||null;$('#list').value=(run.commander.split(' + ').map(n=>'1 '+n).join('\n'))+'\n'+deckText(run);refreshParse();$('#cmdSel').value=run.commander;pick={...run.opts};renderOpts();$('#steps').innerHTML='';showSetup()}
   if(e.target.id==='qAgain'){goldfish(run);run.updated=Date.now();persist();renderRes();toast('Shuffled another 2,000 hands.');return}
   if(e.target.id==='qFull'){if(!(window.mtHasAI&&mtHasAI())){mtOpenSettings('Pick an AI (free options available), press Save, then press Play AI games again.');return}$('#list').value=(run.commander.split(' + ').map(n=>'1 '+n).join('\n'))+'\n'+deckText(run);refreshParse();$('#cmdSel').value=run.commander;renderOpts();$('#steps').innerHTML='';showSetup();toast('Pick your opponents, then press Start playtest.');return}
   if(e.target.id==='pgToForge'){const p=provPayload();const up=L(run.coach?.upgrades);if(up.length)p.note='Apply these upgrades from my playtest, keeping the deck at 100 cards:\n'+up.map(u=>`- Add ${u.add}, cut ${u.cut} (${u.why})`).join('\n');MTG.send('forge',p);return}
@@ -1830,14 +1840,14 @@ R.addEventListener('click',async e=>{
 /* ---------- hand-offs between tabs ---------- */
 function provPayload(){
   const ci=run.info||{};const cm=ci[norm(run.commander.split(' + ')[0])]||{};
-  return{from:'Proving Grounds',commander:run.commander,cmdMv:cm.mv||0,cards:run.list.map(c=>{const i=ci[norm(c.name)]||{};return{name:c.name,qty:c.qty,type:i.type||'',mv:i.mv||0,role:(i.tags||[]).join(', ')}})};
+  return{from:'Proving Grounds',forgeId:run.forgeId||null,commander:run.commander,cmdMv:cm.mv||0,cards:run.list.map(c=>{const i=ci[norm(c.name)]||{};return{name:c.name,qty:c.qty,type:i.type||'',mv:i.mv||0,role:(i.tags||[]).join(', ')}})};
 }
-MTG.provide('provingRecs',cmd=>{const k=norm(cmd);const x=Object.values(saved).filter(v=>v&&v.coach&&L(v.coach.upgrades).length&&norm(v.commander)===k).sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
+MTG.provide('provingRecs',(cmd,forgeId,names)=>{const x=MTG.pick(Object.values(saved).filter(v=>v&&v.coach&&L(v.coach.upgrades).length).map(v=>({...v,names:(v.list||[]).map(c=>c.name)})),cmd,forgeId,names);
   return x?{when:x.updated,items:L(x.coach.upgrades).map(u=>({add:u.add,cut:u.cut,why:u.why,from:'Playtest'}))}:null});
 MTG.on('proving',p=>{
   if(busy){toast('A playtest is already running.');return}
   run=null;hideArena();$('#res').classList.remove('on');
-  $('#list').value=MTG.text(p);refreshParse();
+  $('#list').value=MTG.text(p);refreshParse();pendingForge=p.forgeId||null;
   const o=[...$('#cmdSel').options].find(x=>x.value===p.commander);if(o)$('#cmdSel').value=p.commander;
   $('#steps').innerHTML='';$('#err').textContent='';renderSaved();showSetup();
   toast('Deck loaded. Pick your opponents, then press Start playtest.');
