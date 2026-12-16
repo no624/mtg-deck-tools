@@ -104,6 +104,7 @@ body{display:flex;flex-direction:column;background:var(--nbg);color:var(--nink);
 #app-forge .start{max-width:70ch}
 #app-forge .start p{color:var(--mute);margin:0 0 16px}
 #app-forge .grp{margin:0 0 14px}
+#app-forge .bhint{font-size:14px;color:var(--mute);margin:-8px 0 14px}
 #app-forge .grp b{display:block;font-size:14px;margin-bottom:6px}
 #app-forge .chip[aria-pressed=true]{background:var(--mat);color:var(--matink);border-color:var(--mat)}
 #app-forge .deck{overflow-y:auto;background:var(--soft);padding:20px max(2.4vw,14px) 28px}
@@ -698,7 +699,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const FORMATS=['Commander','Standard','Pioneer','Modern','Pauper','Legacy','Casual 60-card'];
 const BUDGETS=['Under $50','Under $150','Under $400','No limit'];
-const POWER=['Casual','Focused','High power','Competitive'];
+const POWER=['1 Exhibition','2 Battlecruiser','3 Clash','4 High-Power','5 Unlimited'];
 const plural=t=>t==='Commander'?'Commander':t==='Sorcery'?'Sorceries':t==='Other'?'Other':t+'s';
 const TYPES=['Commander','Creature','Planeswalker','Battle','Instant','Sorcery','Artifact','Enchantment','Land','Other'];
 const LS='deckforge.decks.v1';
@@ -719,6 +720,15 @@ How to work:
 - If the player's request is missing something that changes the build a lot (format, colors or theme, budget, power level) and they have not answered it yet, ask up to 3 short questions and return "deck": null. Do not ask about things they already told you. Once you know enough, build a complete deck.
 - When you change a deck, return the FULL updated deck. Keep every card the player marked as kept. Never add back a card they cut unless they ask. Replace cut cards so the count stays right.
 - Respect the budget as best you know card prices; call out any card that is likely expensive.
+- For Commander decks, follow the official Commander Brackets below. If the player picked a bracket, stay inside its limits (count Game Changers and fast-mana Game Changers carefully, and avoid two-card combos, extra-turn cards and mass land denial where they are not allowed). After building, say which bracket the deck fits. Warn when a requested card would push the deck into a higher bracket.
+Commander Brackets (official beta rules, updated December 14, 2026):
+1 Exhibition (about 9 turns): theme over power. No Game Changers, no two-card combos, no mass land denial, no intent to take more than one extra turn.
+2 Battlecruiser (about 8 turns): longer, incremental games with low early pressure. Same limits as Bracket 1.
+3 Clash (about 7 turns): more disruption, consistency and power. Up to 3 Game Changers, but none of the 12 Permanent Fast Mana Game Changers. No two-card combos, no mass land denial, no intent to take more than one extra turn.
+4 High-Power (about 5 turns): up to 6 Game Changers, at most 3 of them Permanent Fast Mana. Two-card combos and extra turns are allowed. No mass land denial.
+5 Unlimited: no restrictions at all; built to win (includes cEDH). Mass land denial belongs here.
+A "two-card combo" is two cards you intend to put together to win or go infinite (the commander counts as one of the cards). "More than one extra turn" means more than one extra-turn card, or one with heavy recursion; a single Time Warp is fine. Sol Ring is not a Game Changer.
+Game Changers (59): Permanent Fast Mana: Ancient Tomb, Chrome Mox, Gaea's Cradle, Gemstone Caverns, Grim Monolith, Lion's Eye Diamond, Mana Vault, Mishra's Workshop, Mox Amber, Mox Diamond, Mox Opal, Serra's Sanctum. Disruption: Aura Shards, Braids, Cabal Minion, Cyclonic Rift, Drannith Magistrate, Farewell, Fierce Guardianship, Force of Will, Glacial Chasm, Grand Arbiter Augustin IV, Humility, Narset, Parter of Veils, Notion Thief, Opposition Agent, Orcish Bowmasters, Teferi's Protection, Tergrid, God of Fright, The Tabernacle at Pendrell Vale. Tutors: Crop Rotation, Demonic Consultation, Demonic Tutor, Enlightened Tutor, Entomb, Gamble, Gifts Ungiven, Imperial Seal, Intuition, Mystical Tutor, Natural Order, Survival of the Fittest, Tainted Pact, Vampiric Tutor, Worldly Tutor. Resource advantage: Bolas's Citadel, Field of the Dead, Griselbrand, Jeska's Will, Mana Drain, Necropotence, Rhystic Study, Seedborn Muse, Smothering Tithe, Sylvan Primordial, The One Ring. Combo pieces: Ad Nauseam, Displacer Kitten, Thassa's Oracle, Underworld Breach.
 - After building or changing a deck, briefly say what you did and why (a few bullets), then ask ONE focused question that checks it matches their vision (e.g. speed, interaction level, a pet card, how it should feel to play).
 - Keep the reply friendly and tight: under 180 words. Plain text only; use "- " at the start of a line for bullets. No markdown headings or bold.
 - Give 2-4 short suggested replies the player could tap next, written as the player speaking.
@@ -817,8 +827,8 @@ function fmt(t){
   return h+(ul?'</ul>':'');
 }
 function startHTML(){
-  const g=(k,arr)=>`<div class="grp"><b>${k==='format'?'Format':k==='budget'?'Budget':'Power level'}</b><div class="chips" style="padding:0">${arr.map(v=>`<button type="button" class="chip pick" data-k="${k}" data-v="${esc(v)}" aria-pressed="${picks[k]===v}">${esc(v)}</button>`).join('')}</div></div>`;
-  return `<div class="start"><h2>What do you want to play?</h2><p>Tell me the deck you’re dreaming of: a commander you love, a theme, a combo, a feeling. Tap a few options if you like, then describe it below. I’ll ask what I need, build it, and keep tuning it with you until it’s right.</p>${g('format',FORMATS)}${g('budget',BUDGETS)}${g('power',POWER)}
+  const g=(k,arr)=>`<div class="grp"><b>${k==='format'?'Format':k==='budget'?'Budget':'Bracket'}</b><div class="chips" style="padding:0">${arr.map(v=>`<button type="button" class="chip pick" data-k="${k}" data-v="${esc(v)}" aria-pressed="${picks[k]===v}">${esc(v)}</button>`).join('')}</div></div>`;
+  return `<div class="start"><h2>What do you want to play?</h2><p>Tell me the deck you’re dreaming of: a commander you love, a theme, a combo, a feeling. Tap a few options if you like, then describe it below. I’ll ask what I need, build it, and keep tuning it with you until it’s right.</p>${g('format',FORMATS)}${g('budget',BUDGETS)}${g('power',POWER)}<p class="bhint">1–2: no Game Changers or two-card combos. 3: up to 3 Game Changers, no fast mana. 4: up to 6. 5: anything goes. (Official rules, December 2026.)</p>
   <div class="grp"><b>Or start from an idea</b><div class="chips" style="padding:0">${['Dragons that go big','Elves swarm the board','A spooky graveyard deck','Annoying control that says no','Build around Atraxa, Praetors’ Voice','Cheap, fast and aggressive'].map(v=>`<button type="button" class="chip idea">${esc(v)}</button>`).join('')}</div></div></div>`;
 }
 function renderLog(){
@@ -924,7 +934,7 @@ $('#form').addEventListener('submit',e=>{
   e.preventDefault();
   let t=$('#input').value;
   if(!st.messages.length&&(picks.format||picks.budget||picks.power)){
-    const bits=[picks.format&&'Format: '+picks.format,picks.budget&&'Budget: '+picks.budget,picks.power&&'Power level: '+picks.power].filter(Boolean).join('. ');
+    const bits=[picks.format&&'Format: '+picks.format,picks.budget&&'Budget: '+picks.budget,picks.power&&'Commander Bracket: '+picks.power].filter(Boolean).join('. ');
     t=(t.trim()?t.trim()+'\n\n':'')+bits+'.';
   }
   send(t);
@@ -1146,12 +1156,15 @@ const R=document.getElementById('app-scope');const $=s=>R.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const LS='deckscope.v1';
-/* Official Game Changers list, last changed by Wizards on 9 Feb 2026 (53 cards). */
-const GC=["Ad Nauseam","Ancient Tomb","Aura Shards","Biorhythm","Bolas's Citadel","Braids, Cabal Minion","Chrome Mox","Coalition Victory","Consecrated Sphinx","Crop Rotation","Cyclonic Rift","Demonic Tutor","Drannith Magistrate","Enlightened Tutor","Farewell","Field of the Dead","Fierce Guardianship","Force of Will","Gaea's Cradle","Gamble","Gifts Ungiven","Glacial Chasm","Grand Arbiter Augustin IV","Grim Monolith","Humility","Imperial Seal","Intuition","Jeska's Will","Lion's Eye Diamond","Mana Vault","Mishra's Workshop","Mox Diamond","Mystical Tutor","Narset, Parter of Veils","Natural Order","Necropotence","Notion Thief","Opposition Agent","Orcish Bowmasters","Panoptic Mirror","Rhystic Study","Seedborn Muse","Serra's Sanctum","Smothering Tithe","Survival of the Fittest","Teferi's Protection","Tergrid, God of Fright","Thassa's Oracle","The One Ring","The Tabernacle at Pendrell Vale","Underworld Breach","Vampiric Tutor","Worldly Tutor"];
+/* Official Game Changers list, updated by Wizards on 14 Dec 2026 (59 cards), and cards removed from it over time. */
+const GC=["Ancient Tomb", "Chrome Mox", "Gaea's Cradle", "Gemstone Caverns", "Grim Monolith", "Lion's Eye Diamond", "Mana Vault", "Mishra's Workshop", "Mox Amber", "Mox Diamond", "Mox Opal", "Serra's Sanctum", "Aura Shards", "Braids, Cabal Minion", "Cyclonic Rift", "Drannith Magistrate", "Farewell", "Fierce Guardianship", "Force of Will", "Glacial Chasm", "Grand Arbiter Augustin IV", "Humility", "Narset, Parter of Veils", "Notion Thief", "Opposition Agent", "Orcish Bowmasters", "Teferi's Protection", "Tergrid, God of Fright", "The Tabernacle at Pendrell Vale", "Crop Rotation", "Demonic Consultation", "Demonic Tutor", "Enlightened Tutor", "Entomb", "Gamble", "Gifts Ungiven", "Imperial Seal", "Intuition", "Mystical Tutor", "Natural Order", "Survival of the Fittest", "Tainted Pact", "Vampiric Tutor", "Worldly Tutor", "Bolas's Citadel", "Field of the Dead", "Griselbrand", "Jeska's Will", "Mana Drain", "Necropotence", "Rhystic Study", "Seedborn Muse", "Smothering Tithe", "Sylvan Primordial", "The One Ring", "Ad Nauseam", "Displacer Kitten", "Thassa's Oracle", "Underworld Breach"];
+const FAST_GC=["Ancient Tomb", "Chrome Mox", "Gaea's Cradle", "Gemstone Caverns", "Grim Monolith", "Lion's Eye Diamond", "Mana Vault", "Mishra's Workshop", "Mox Amber", "Mox Diamond", "Mox Opal", "Serra's Sanctum"];
+const RETIRED_GC=["Biorhythm", "Coalition Victory", "Consecrated Sphinx", "Panoptic Mirror", "Expropriate", "Jin-Gitaxias, Core Augur", "Sway of the Stars", "Vorinclex, Voice of Hunger", "Food Chain", "Deflecting Swat", "Urza, Lord High Artificer", "Yuriko, the Tiger's Shadow", "Kinnan, Bonder Prodigy", "Winota, Joiner of Forces", "Trouble in Pairs", "Trinisphere"];
 const norm=n=>String(n).toLowerCase().replace(/[’‘`]/g,"'").split(' // ')[0].split(' / ')[0].trim();
-const GCS=new Set(GC.map(norm));
+const GCS=new Set(GC.map(norm)),FAST=new Set(FAST_GC.map(norm)),RETIRED=new Set(RETIRED_GC.map(norm));
+const isGC=(n,flag)=>GCS.has(norm(n))||(!!flag&&!RETIRED.has(norm(n)));
 const TORD=['Creature','Planeswalker','Battle','Instant','Sorcery','Artifact','Enchantment','Land','Other',''];
-const BN=['','Exhibition','Core','Upgraded','Optimized','cEDH'];
+const BN=['','Exhibition','Battlecruiser','Clash','High-Power','Unlimited'];
 const BASICS=new Set(['plains','island','swamp','mountain','forest','wastes','snow-covered plains','snow-covered island','snow-covered swamp','snow-covered mountain','snow-covered forest']);
 const TAGS=[['land','Lands',36,38],['ramp','Ramp',10,12],['draw','Card draw',10,12],['removal','Removal',8,10],['wipe','Board wipes',2,4],['counter','Counterspells',0,0],['protection','Protection',0,0],['tutor','Tutors',0,0],['wincon','Win conditions',0,0]];
 let quickNext=false,pendingForge=null;
@@ -1212,14 +1225,16 @@ Each card line: quantity, name | mana cost | type line | Oracle text (official c
 Decklist (${list.reduce((a,c)=>a+c.qty,0)} cards):
 ${list.map(cardLine).join('\n')}
 
-Official Game Changers found in this list (already checked, trust this): ${gcs.length?gcs.join('; '):'none'}
+Official Game Changers found in this list (already checked, trust this): ${gcs.length?gcs.join('; '):'none'}${gcs.filter(n=>FAST.has(norm(n))).length?' (Permanent Fast Mana among them: '+gcs.filter(n=>FAST.has(norm(n))).join('; ')+')':''}
 
-Commander Brackets (current, beta):
-1 Exhibition: theme over power, no Game Changers, no mass land denial, no chained extra turns, no two-card infinite combos. Expect 9+ turns.
-2 Core: unoptimized, incremental telegraphed wins, no Game Changers, no mass land denial, no chained extra turns, no two-card infinite combos. Expect 8+ turns.
-3 Upgraded: strong synergy, up to 3 Game Changers, no mass land denial, no chained extra turns, no two-card infinite combos that can realistically come together early (before about turn 6). Expect 6+ turns.
-4 Optimized: lethal, fast, consistent, any number of Game Changers, no other restrictions. Expect 4+ turns.
-5 cEDH: built for the competitive cEDH metagame; games can end any turn.
+Commander Brackets (official beta rules, updated December 14, 2026):
+1 Exhibition (about 9 turns): theme over power. No Game Changers, no two-card combos, no mass land denial, no intent to take more than one extra turn.
+2 Battlecruiser (about 8 turns): longer, incremental games with low early pressure. Same limits as Bracket 1.
+3 Clash (about 7 turns): more disruption, consistency and power. Up to 3 Game Changers, but none of the 12 Permanent Fast Mana Game Changers. No two-card combos, no mass land denial, no intent to take more than one extra turn.
+4 High-Power (about 5 turns): up to 6 Game Changers, at most 3 of them Permanent Fast Mana. Two-card combos and extra turns are allowed. No mass land denial.
+5 Unlimited: no restrictions at all; built to win (includes cEDH). Mass land denial belongs here.
+A "two-card combo" is two cards you intend to put together to win or go infinite (the commander counts as one of the cards). "More than one extra turn" means more than one extra-turn card, or one with heavy recursion; a single Time Warp is fine. Sol Ring is not a Game Changer.
+For "bracket.value", judge the deck's intent, speed and consistency; the app separately applies the hard rules above, so do not lower your estimate to fit them.
 
 Rules for your answer:
 - Only state facts you are confident about. Use exact English card names from the list.
@@ -1231,7 +1246,7 @@ Rules for your answer:
 - Write briefly, like notes for a busy player: summary at most 2 short sentences; each gameplan text under 25 words; every reason, strength, weakness, tip and upgrade or budget 'why' under 15 words; each combo 'how' under 30 words; mulligan under 20 words.
 
 Return ONLY one JSON object, no code fences:
-{"name":"evocative nickname for the deck","colors":"WUBRG subset","archetype":"short archetype","summary":"3-4 sentences: what the deck does and how it wins","gameplan":[{"phase":"Early game (turns 1-3)","text":"..."},{"phase":"Mid game","text":"..."},{"phase":"Late game","text":"..."}],"winCons":[{"name":"...","cards":["..."],"how":"..."}],"combos":[{"cards":["A","B"],"result":"e.g. infinite mana / infinite damage, wins the game","infinite":true,"twoCard":true,"early":false,"how":"step by step in 1-3 sentences"}],"massLandDenial":["cards"],"extraTurns":["cards"],"chainsExtraTurns":false,"bracket":{"value":3,"reasons":["short reason"]},"power":{"score":6.5,"up":["what pushes power up"],"down":["what holds it back"]},"cards":[["Card Name",2,"Creature",1.25,["ramp"]]],"illegal":[{"name":"...","why":"banned / outside color identity / not singleton"}],"salt":{"score":1.5,"cards":["most annoying cards"],"note":"..."},"strengths":["..."],"weaknesses":["..."],"upgrades":[{"add":"card","cut":"card","why":"..."}],"budget":[{"card":"expensive card in deck","swap":"cheaper alternative","save":20,"why":"..."}],"mulligan":"what a keepable opening hand looks like","tips":["how to pilot it well"]}
+{"name":"evocative nickname for the deck","colors":"WUBRG subset","archetype":"short archetype","summary":"3-4 sentences: what the deck does and how it wins","gameplan":[{"phase":"Early game (turns 1-3)","text":"..."},{"phase":"Mid game","text":"..."},{"phase":"Late game","text":"..."}],"winCons":[{"name":"...","cards":["..."],"how":"..."}],"combos":[{"cards":["A","B"],"result":"e.g. infinite mana / infinite damage, wins the game","infinite":true,"twoCard":true,"intentional":true,"how":"step by step in 1-3 sentences"}],"massLandDenial":["cards"],"extraTurns":["cards"],"chainsExtraTurns":false (true if the deck intends to take more than one extra turn),"bracket":{"value":3,"reasons":["short reason"]},"power":{"score":6.5,"up":["what pushes power up"],"down":["what holds it back"]},"cards":[["Card Name",2,"Creature",1.25,["ramp"]]],"illegal":[{"name":"...","why":"banned / outside color identity / not singleton"}],"salt":{"score":1.5,"cards":["most annoying cards"],"note":"..."},"strengths":["..."],"weaknesses":["..."],"upgrades":[{"add":"card","cut":"card","why":"..."}],"budget":[{"card":"expensive card in deck","swap":"cheaper alternative","save":20,"why":"..."}],"mulligan":"what a keepable opening hand looks like","tips":["how to pilot it well"]}
 In "cards" each entry is [name, mana value, main card type (Creature, Instant, Sorcery, Artifact, Enchantment, Planeswalker, Land, Battle), estimated USD price, tags]. power.score is 1-10 with one decimal. salt.score is 0-4. Give 5 upgrades and up to 5 budget swaps.`;
 }
 function parseJSON(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<=a)return null;try{return JSON.parse(t.slice(a,b+1))}catch(e){return null}}
@@ -1248,7 +1263,7 @@ async function analyze(){
   const all=[...cmd.split(' + ').map(n=>({qty:1,name:n})),...list];
   busy=true;$('#go').disabled=true;$('#prog').classList.add('on');$('#progTxt').textContent='Looking up every card on Scryfall…';
   try{await Scry.get(all.map(c=>c.name))}catch(x){}
-  const gcs=all.filter(c=>GCS.has(norm(c.name))||Scry.info(c.name)?.gc).map(c=>c.name);
+  const gcs=all.filter(c=>isGC(c.name,Scry.info(c.name)?.gc)).map(c=>c.name);
   const sf=Object.fromEntries(all.map(c=>{const i=Scry.info(c.name);return[norm(c.name),i?{usd:i.usd,mv:i.mv,type:i.type,leg:i.leg,ci:i.ci,gc:i.gc,found:1}:{found:Scry.missing(c.name)?0:1}]}));
   $('#progTxt').textContent='Reading the deck…';
   try{
@@ -1268,23 +1283,25 @@ function derive(a){
   const r=a.r,info={};
   (r.cards||[]).forEach(c=>{if(Array.isArray(c)&&c[0])info[norm(c[0])]={name:String(c[0]),mv:Math.max(0,parseInt(c[1])||0),type:String(c[2]||''),price:typeof c[3]==='number'?c[3]:parseFloat(c[3]),tags:Array.isArray(c[4])?c[4].map(String):[]}});
   const SF=a.sf||{};let livePriced=0;
-  const rows=a.list.map(c=>{const i=info[norm(c.name)]||{};const s=SF[norm(c.name)];const basic=BASICS.has(norm(c.name));const real=s&&s.found&&s.type;let price=basic?0:(isFinite(i.price)?i.price:null);if(real&&s.usd!=null&&!basic){price=s.usd;livePriced++}return{name:c.name,qty:c.qty,mv:real?s.mv:(i.mv??null),type:real?Scry.mainType(s.type):(i.type||(basic?'Land':'')),price,tags:i.tags||(basic?['land']:[]),gc:GCS.has(norm(c.name))||!!(s&&s.gc)}});
+  const rows=a.list.map(c=>{const i=info[norm(c.name)]||{};const s=SF[norm(c.name)];const basic=BASICS.has(norm(c.name));const real=s&&s.found&&s.type;let price=basic?0:(isFinite(i.price)?i.price:null);if(real&&s.usd!=null&&!basic){price=s.usd;livePriced++}return{name:c.name,qty:c.qty,mv:real?s.mv:(i.mv??null),type:real?Scry.mainType(s.type):(i.type||(basic?'Land':'')),price,tags:i.tags||(basic?['land']:[]),gc:isGC(c.name,s&&s.gc)}});
   rows.forEach(x=>{if(/land/i.test(x.type)&&!x.tags.includes('land'))x.tags.push('land')});
   const total=rows.reduce((s,x)=>s+(x.price||0)*x.qty,0);
   const unknown=rows.filter(x=>x.price==null).length;
   const count=rows.reduce((s,x)=>s+x.qty,0);
   const combos=(r.combos||[]).filter(c=>Array.isArray(c.cards)&&c.cards.length);
   const mld=(r.massLandDenial||[]).map(String),xt=(r.extraTurns||[]).map(String);
-  const gc=a.gcs.length;
+  /* Hard rules from the official Commander Brackets (updated 14 Dec 2026) */
+  const gcNames=a.gcs.filter(n=>isGC(n,true)),gc=gcNames.length,fast=gcNames.filter(n=>FAST.has(norm(n))),fm=fast.length;
+  const pl=(n,w)=>n+' '+w+(n===1?'':'s');
   const why=[];let floor=1;
-  if(gc>3){floor=4;why.push(`${gc} Game Changers: more than 3 puts a deck in Bracket 4 or higher.`)}
-  else if(gc>0){floor=3;why.push(`${gc} Game Changer${gc>1?'s':''}: any Game Changer puts a deck in Bracket 3 or higher (up to 3 allowed there).`)}
+  if(gc>6||fm>3){floor=5;why.push(gc>6?`${pl(gc,'Game Changer')}: Bracket 4 (High-Power) allows up to 6, so this is Bracket 5.`:`${fm} fast-mana Game Changers (${fast.join(', ')}): Bracket 4 allows up to 3, so this is Bracket 5.`)}
+  else if(gc>3||fm>0){floor=4;why.push(gc>3?`${pl(gc,'Game Changer')}: Bracket 3 (Clash) allows up to 3; Bracket 4 allows up to 6.`:`Fast-mana Game Changer${fm>1?'s':''} (${fast.join(', ')}): not allowed in Bracket 3 (Clash), so Bracket 4 or higher.`)}
+  else if(gc>0){floor=3;why.push(`${pl(gc,'Game Changer')}: Brackets 1–2 allow none; Bracket 3 allows up to 3 (no fast mana).`)}
   else why.push('No Game Changers, so Brackets 1–2 are possible on that count.');
-  const two=combos.filter(c=>c.infinite&&c.twoCard!==false&&c.cards.length<=2);
-  if(two.some(c=>c.early)){floor=Math.max(floor,4);why.push('A two-card infinite combo that can come together early: that’s Bracket 4 territory.')}
-  else if(two.length){floor=Math.max(floor,3);why.push(`${two.length} two-card infinite combo${two.length>1?'s':''}: Brackets 1–2 don’t allow them.`)}
-  if(mld.length){floor=Math.max(floor,4);why.push('Mass land denial ('+mld.join(', ')+'): only allowed in Bracket 4+.')}
-  if(r.chainsExtraTurns){floor=Math.max(floor,4);why.push('Chains extra turns ('+xt.join(', ')+'): only allowed in Bracket 4+.')}
+  const two=combos.filter(c=>c.cards.length<=2&&c.twoCard!==false&&c.intentional!==false);
+  if(two.length){floor=Math.max(floor,4);why.push(`${pl(two.length,'two-card combo')} (${two.map(c=>c.cards.join(' + ')).join('; ')}): Brackets 1–3 don’t allow intentional two-card combos.`)}
+  if(r.chainsExtraTurns||xt.length>1){floor=Math.max(floor,4);why.push(`More than one extra turn intended (${xt.join(', ')||'recursion'}): Brackets 1–3 allow at most one extra-turn card.`)}
+  if(mld.length){floor=5;why.push('Mass land denial ('+mld.join(', ')+'): only Bracket 5 (Unlimited) allows it.')}
   const ai=Math.min(5,Math.max(1,parseInt(r.bracket?.value)||floor));
   const b=Math.max(ai,floor);
   const cmdS=a.commander.split(' + ').map(n=>SF[norm(n)]).filter(Boolean);const cci=cmdS.map(x=>x.ci||'').join('');
@@ -1333,8 +1350,8 @@ function renderReport(){
   <section class="sec" id="s-bracket"><h3>Why Bracket ${d.b}: ${BN[d.b]}</h3>
    <p><b>Hard rules</b> (from the official bracket rules) put it at Bracket ${d.floor} or higher. <b>Overall feel</b> (speed, consistency, intent) reads as Bracket ${d.ai}. It lands on the higher of the two.</p>
    <ul class="reasons">${d.why.map(w=>`<li>${esc(w)}</li>`).join('')}${L(r.bracket?.reasons).map(w=>`<li>${esc(w)}</li>`).join('')}</ul>
-   <div class="card"><h4>Game Changers: ${a.gcs.length}</h4>${a.gcs.length?`<div class="chips">${a.gcs.map(cardChip).join('')}</div>`:'<p>None from the official list (53 cards, last changed 9 Feb 2026).</p>'}
-   ${d.mld.length?`<p><span class="tag warn">Mass land denial</span>${d.mld.map(esc).join(', ')}</p>`:''}${d.xt.length?`<p><span class="tag ${r.chainsExtraTurns?'warn':''}">Extra turns</span>${d.xt.map(esc).join(', ')}${r.chainsExtraTurns?' (can chain)':''}</p>`:''}</div>
+   <div class="card"><h4>Game Changers: ${a.gcs.length}${a.gcs.filter(n=>FAST.has(norm(n))).length?` (${a.gcs.filter(n=>FAST.has(norm(n))).length} fast mana)`:''}</h4>${a.gcs.length?`<div class="chips">${a.gcs.map(cardChip).join('')}</div>`:'<p>None from the official list (59 cards, updated 14 Dec 2026).</p>'}
+   ${d.mld.length?`<p><span class="tag warn">Mass land denial</span>${d.mld.map(esc).join(', ')}</p>`:''}${d.xt.length?`<p><span class="tag ${(r.chainsExtraTurns||d.xt.length>1)?'warn':''}">Extra turns</span>${d.xt.map(esc).join(', ')}${(r.chainsExtraTurns||d.xt.length>1)?' (more than one)':''}</p>`:''}</div>
    <p style="margin-top:14px"><b>Power ${pw.toFixed(1)}/10.</b></p>
    <div class="cols"><div class="card"><h4>Pushing power up</h4><ul class="reasons">${L(r.power?.up).map(x=>`<li>${esc(x)}</li>`).join('')||'<li>Nothing major</li>'}</ul></div><div class="card"><h4>Holding it back</h4><ul class="reasons">${L(r.power?.down).map(x=>`<li>${esc(x)}</li>`).join('')||'<li>Nothing major</li>'}</ul></div></div>
    ${ill.length?`<div class="card" style="border-color:var(--bad);margin-bottom:16px"><h4>Legality problems</h4><ul class="reasons">${ill.map(x=>`<li><b>${esc(x.name)}</b>: ${esc(x.why)}</li>`).join('')}</ul></div>`:''}
@@ -1369,7 +1386,7 @@ function renderReport(){
   <section class="sec" id="s-ask"><h3>Ask about this deck</h3>
    <form class="qa" id="qaForm"><input id="qaIn" placeholder="e.g. How do I beat a board wipe? What should I cut for Smothering Tithe?" aria-label="Your question"><button class="btn primary" type="submit" id="qaBtn">Ask</button></form>
    <div id="qaLog"></div></section>
-  <p class="foot">Game Changers and bracket rules are checked against the official list (last changed 9 Feb 2026). Combos, prices, tags and power are AI judgements; verify anything important with the links.${a.truncated?' This analysis was cut short; re-check for a complete card table.':''}</p>`;
+  <p class="foot">Game Changers and bracket rules are checked against the official rules and list (updated 14 Dec 2026). Combos, prices, tags and power are AI judgements; verify anything important with the links.${a.truncated?' This analysis was cut short; re-check for a complete card table.':''}</p>`;
   renderTable(d);renderQA();renderSaved();R.scrollTo(0,0);
   if(r.quick)quickTrim();
   condense(a,r,d,pw,ill,tagCount);
@@ -1378,8 +1395,8 @@ function renderReport(){
 const first=t=>{t=String(t||'').trim();const m=t.match(/^.*?[.!?](\s|$)/);return(m?m[0]:t).trim()};
 function condense(a,r,d,pw,ill,tagCount){
   const B=$('#body');if(!B)return;
-  const two=d.combos.filter(c=>c.infinite&&c.cards.length<=2).length;
-  const bWhy=[`${a.gcs.length} Game Changer${a.gcs.length===1?'':'s'}`,d.combos.length?`${d.combos.length} combo${d.combos.length>1?'s':''}${two?` (${two} two-card)`:''}`:'no combos',d.mld.length?'mass land denial':'',r.chainsExtraTurns?'chained extra turns':''].filter(Boolean).join(' · ');
+  const two=d.combos.filter(c=>c.cards.length<=2).length;
+  const bWhy=[`${a.gcs.length} Game Changer${a.gcs.length===1?'':'s'}`,d.combos.length?`${d.combos.length} combo${d.combos.length>1?'s':''}${two?` (${two} two-card)`:''}`:'no combos',d.mld.length?'mass land denial':'',(r.chainsExtraTurns||d.xt.length>1)?'more than one extra turn':''].filter(Boolean).join(' · ');
   const top=[...d.rows].filter(x=>x.price).sort((p,q)=>q.price-p.price)[0];
   const up=L(r.upgrades)[0],c0=d.combos[0];
   const low=TAGS.filter(([t,,lo,hi])=>hi&&tagCount(t)<lo).map(([,lab])=>lab.toLowerCase());
@@ -1557,9 +1574,9 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const L=a=>Array.isArray(a)?a:[];
 const norm=n=>String(n).toLowerCase().replace(/[’‘`]/g,"'").split(' // ')[0].trim();
 const BASICS=new Set(['plains','island','swamp','mountain','forest','wastes','snow-covered plains','snow-covered island','snow-covered swamp','snow-covered mountain','snow-covered forest']);
-const BN=['','Exhibition','Core','Upgraded','Optimized','cEDH'];
+const BN=['','Exhibition','Battlecruiser','Clash','High-Power','Unlimited'];
 const LS='proving.v1';
-const OPT={table:{label:'Table',v:['1 vs 1','4-player pod'],d:'1 vs 1'},power:{label:'Opponent power',v:['Match my deck','1 Exhibition','2 Core','3 Upgraded','4 Optimized','5 cEDH'],d:'Match my deck'},style:{label:'Opponent style',v:['Mixed','Aggro','Midrange','Control','Combo','Stax'],d:'Mixed'},games:{label:'Games',v:['1','3','5'],d:'3'},watch:{label:'Watching',v:['Watch games live','Results only'],d:'Watch games live'}};
+const OPT={table:{label:'Table',v:['1 vs 1','4-player pod'],d:'1 vs 1'},power:{label:'Opponent power',v:['Match my deck','1 Exhibition','2 Battlecruiser','3 Clash','4 High-Power','5 Unlimited'],d:'Match my deck'},style:{label:'Opponent style',v:['Mixed','Aggro','Midrange','Control','Combo','Stax'],d:'Mixed'},games:{label:'Games',v:['1','3','5'],d:'3'},watch:{label:'Watching',v:['Watch games live','Results only'],d:'Watch games live'}};
 let pick=Object.fromEntries(Object.entries(OPT).map(([k,o])=>[k,o.d]));
 let quickNext=false,pendingForge=null;
 let sample=null,db=null,userId=null,busy=false,ctrl=null,saved={},run=null,parsed={cards:[],commanders:[]},saveQ=Promise.resolve(),toastT;
@@ -1616,7 +1633,7 @@ async function readDeck(r){
 Commander: ${r.commander}
 ${deckText(r)}
 
-Return ONLY JSON: {"bracket":1-5 (your honest estimate of this deck's Commander bracket),"cards":[["Card Name",manaValue,"Land|Creature|Instant|Sorcery|Artifact|Enchantment|Planeswalker|Battle",mana,["tags"]]]}
+Return ONLY JSON: {"bracket":1-5 (your honest estimate of this deck's Commander bracket under the December 2026 rules: 1 Exhibition, 2 Battlecruiser, 3 Clash = up to 3 Game Changers with no fast mana and no two-card combos, 4 High-Power = up to 6 Game Changers, 5 Unlimited),"cards":[["Card Name",manaValue,"Land|Creature|Instant|Sorcery|Artifact|Enchantment|Planeswalker|Battle",mana,["tags"]]]}
 "mana" = how much extra mana per turn the card gives once it is on the battlefield or resolved (Llanowar Elves 1, Sol Ring 2, Cultivate 1, Arcane Signet 1, lands 0, everything else 0). Tags any of: ramp, draw, removal, wipe, counter, protection, tutor, wincon, engine. Include the commander and every card exactly once.`);
   const info={};L(j.cards).forEach(c=>{if(Array.isArray(c)&&c[0])info[norm(c[0])]={mv:Math.max(0,parseInt(c[1])||0),type:String(c[2]||''),mana:Math.max(0,Math.min(5,parseInt(c[3])||0)),tags:L(c[4]).map(String)}});
   try{await Scry.get([...r.commander.split(' + '),...r.list.map(c=>c.name)])}catch(x){}
@@ -1771,7 +1788,7 @@ THE PLAYER'S REAL SHUFFLED CARDS (use them exactly, in order; never use a card f
 Opening hand after ${mulls} mulligan${mulls===1?'':'s'}: ${hand.join('; ')}${bottom.length?`\nPut on the bottom: ${bottom.join('; ')}`:''}
 Draws, in order, one per draw step (plus any extra draws, continuing down this list): ${draws.slice(0,40).map((n,k)=>(k+1)+'. '+n).join(' | ')}
 
-OPPONENT${pod?'S: three opponents':''}: ${pod?`three different decks around Bracket ${ob} (${BN[ob]}), one of them ${style}`:`a Bracket ${ob} (${BN[ob]}) ${style} Commander deck`}. Choose a real, fitting commander and realistic real cards for ${pod?'each':'it'}; draw for ${pod?'them':'it'} realistically.
+OPPONENT${pod?'S: three opponents':''}: ${pod?`three different decks around Bracket ${ob} (${BN[ob]}), one of them ${style}`:`a Bracket ${ob} (${BN[ob]}) ${style} Commander deck`}. Keep ${pod?'each opponent deck':'the opponent deck'} inside the official December 2026 bracket limits (Brackets 1-2: no Game Changers, no two-card combos; 3 Clash: up to 3 Game Changers, no fast-mana Game Changers, no two-card combos; 4 High-Power: up to 6 Game Changers, up to 3 fast mana; no mass land denial below 5). Choose a real, fitting commander and realistic real cards for ${pod?'each':'it'}; draw for ${pod?'them':'it'} realistically.
 Turn order: the player goes ${first?'first':pod?'third':'second'}. ${pod?'In multiplayer nobody skips their first draw.':'The player going first skips their first draw.'}
 
 Rules: track lands, mana, life (40 each), commander damage (21), combat, removal and counters properly. Both sides make good decisions, including interaction against each other. Play until someone wins (or, in a pod, until the player wins or is eliminated). If nobody has won by the end of turn 14, stop and set winner "none". Count a "turn" as one full round.
