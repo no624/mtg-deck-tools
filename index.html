@@ -30,6 +30,44 @@ body{display:flex;flex-direction:column;background:var(--nbg);color:var(--nink);
 #app-forge #deckQ{flex:1 1 220px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px;font:inherit;font-size:16px}
 #app-forge #deckQn{font-size:14px;color:var(--mute);white-space:nowrap}
 #app-forge .qhide{display:none!important}
+#app-forge .top select#saved{display:none}
+#app-forge dialog.dk{width:min(720px,94vw)}
+#app-forge .dkhead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+#app-forge .dktools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:10px}
+#app-forge .dkallw{display:flex;gap:8px;align-items:center;font-weight:600;min-height:44px}
+#app-forge .dkallw input,#app-forge .dkpick{width:22px;height:22px;accent-color:var(--mat);flex:none}
+#app-forge .dklist{display:grid;max-height:min(56vh,520px);overflow-y:auto;margin:0 -4px;padding:0 4px}
+#app-forge .dkrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line)}
+#app-forge .dkrow.dkdel{grid-template-columns:minmax(0,1fr) auto;background:light-dark(#fdeeee,#2a1414);border-radius:10px;padding:10px 12px}
+#app-forge .dkrow.dkcur{background:var(--soft);border-radius:10px}
+#app-forge .dkmain{display:grid;gap:2px;min-width:0}
+#app-forge .dkmain b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app-forge .dkmain b i{font-style:normal;font-size:12px;font-weight:700;background:var(--mat);color:var(--matink);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+#app-forge .dkmain small{color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app-forge .dkbtns{display:flex;gap:6px;align-items:center}
+#app-forge .dkbtns button,#app-forge .dkren button{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;font:inherit;font-weight:600;cursor:pointer}
+#app-forge .dkbtns .dkdots{min-width:44px;font-size:20px;line-height:1;padding:0}
+#app-forge .dkm{position:relative}
+#app-forge .dkpop{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 2px 34px}
+#app-forge .dkpop button{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:0 14px;font:inherit;font-weight:600;cursor:pointer}
+#app-forge .dkpop button:hover{background:var(--bg)}
+#app-forge .dkdanger{color:var(--R)!important}
+#app-forge .dkdel .dkdanger{background:var(--R)!important;color:#fff!important;border-color:var(--R)!important}
+#app-forge .dkren{display:flex;gap:6px;flex-wrap:wrap}
+#app-forge .dkname{flex:1 1 160px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;font:inherit;font-size:16px}
+#app-forge .dkok{background:var(--mat)!important;color:var(--matink)!important;border-color:var(--mat)!important}
+#app-forge .dkempty{color:var(--mute);padding:16px 4px}
+@media(max-width:560px){#app-forge .dkrow{grid-template-columns:auto minmax(0,1fr)}#app-forge .dkrow .dkbtns{grid-column:2}#app-forge .dkpop{grid-column:2;padding-left:0}}
+#app-scope #batchView{padding:24px 0 40px}
+#app-scope .bhead{display:flex;flex-wrap:wrap;gap:12px 20px;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+#app-scope .bhead h2{font-size:clamp(26px,3.6vw,38px);margin-bottom:6px}
+#app-scope .bacts{display:flex;gap:8px;flex-wrap:wrap}
+#app-scope .bbar{height:10px;border-radius:5px;background:var(--soft);border:1px solid var(--line);overflow:hidden;margin:4px 0 16px}
+#app-scope .bbar i{display:block;height:100%;background:var(--sea2);transition:width .4s}
+#app-scope .btab td{vertical-align:middle}
+#app-scope .btab small{color:var(--mute)}
+#app-scope .bst{color:var(--mute);font-style:italic}#app-scope .bst.running{color:var(--ink);font-weight:600;font-style:normal}#app-scope .bst.failed{color:var(--bad);font-style:normal}
+#app-scope .bopen{min-height:40px;padding:0 14px}
 #app-forge dialog.imp{border:0;border-radius:18px;padding:0;width:min(640px,94vw);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.45)}
 #app-forge dialog.imp::backdrop{background:rgba(10,6,14,.6)}
 #app-forge dialog.imp form{padding:20px 22px 22px;display:grid;gap:12px}
@@ -542,7 +580,7 @@ body{display:flex;flex-direction:column;background:var(--nbg);color:var(--nink);
   <div class="brand"><span class="pips" aria-hidden="true"><i class="pip W"></i><i class="pip U"></i><i class="pip B"></i><i class="pip R"></i><i class="pip G"></i></span><h1>Deckforge</h1></div>
   <label class="sr" for="saved" style="position:absolute;left:-9999px">Saved decks</label>
   <select id="saved" aria-label="Saved decks"><option value="">My decks…</option></select>
-  <button class="tb" id="importBtn" type="button">Import deck</button><button class="tb" id="newBtn" type="button">New deck</button>
+  <button class="tb" id="decksBtn" type="button">My decks</button><button class="tb" id="importBtn" type="button">Import deck</button><button class="tb" id="newBtn" type="button">New deck</button>
 </header>
 <nav class="tabs" id="tabs" role="tablist">
   <button role="tab" id="tChat" aria-selected="true" type="button">Chat</button>
@@ -578,6 +616,13 @@ body{display:flex;flex-direction:column;background:var(--nbg);color:var(--nink);
   <p id="impErr" class="imperr" role="alert"></p>
   <div class="improw"><button type="button" id="impGo" class="impgo">Import deck</button><button value="cancel" class="impno" formnovalidate>Cancel</button></div>
 </form></dialog>
+<dialog id="dkDlg" class="imp dk" aria-labelledby="dkTitle"><form method="dialog">
+  <div class="dkhead"><h2 id="dkTitle">My decks</h2><span id="dkCount" class="impl"></span></div>
+  <p id="dkHint" class="impl" hidden>Tick the decks you want to analyze, then press Analyze selected.</p>
+  <div class="dktools"><label class="dkallw"><input type="checkbox" id="dkAll"> Select all</label><button type="button" id="dkGo" class="impgo" disabled>Analyze selected</button></div>
+  <div id="dkList" class="dklist"></div>
+  <div class="improw"><button value="close" class="impno" formnovalidate>Close</button></div>
+</form></dialog>
 </section>
 <section class="app" id="app-scope" aria-label="Analyze">
 <header class="top"><div class="wrap">
@@ -603,6 +648,7 @@ Put your commander on the first line, or under a “Commander” heading."></tex
     <span class="cmd"><label for="cmdSel">Commander</label><select id="cmdSel"><option value="">Paste a list first</option></select></span>
     <button class="btn primary" id="go" type="button">Analyze deck</button>
     <button class="btn" id="quick" type="button">Quick check (no AI)</button>
+    <button class="btn" id="multiBtn" type="button">Analyze several decks</button>
   </div>
   <p class="hint" id="aiHint"></p>
   <p class="hint" id="parseInfo">Sideboard and maybeboard sections are ignored. Set codes, foil marks and category tags are cleaned up automatically.</p>
@@ -611,6 +657,7 @@ Put your commander on the first line, or under a “Commander” heading."></tex
 </section>
 
 
+<section id="batchView" hidden></section>
 <div id="report">
 <section class="verdict"><div class="wrap" id="verdict"></div></section>
 <div class="tocw"><nav class="wrap toc" id="toc"></nav></div>
@@ -1134,6 +1181,82 @@ function applyDeckSearch(){
 $('#deckPane').addEventListener('input',e=>{if(e.target.id==='deckQ'){deckQuery=e.target.value;applyDeckSearch()}});
 $('#deckPane').addEventListener('keydown',e=>{if(e.target.id==='deckQ'&&e.key==='Escape'){e.target.value='';deckQuery='';applyDeckSearch()}});
 
+/* ---------- My decks: open, rename, delete, and pick several to analyze ---------- */
+const picked=new Set();
+let openMenu=null,confirmDel=null,renaming=null;
+function storeAll(){try{localStorage.setItem(LS,JSON.stringify(saved))}catch(e){}}
+function saveDoc(doc){saved[doc.id]=doc;storeAll();if(db&&userId){saveQ=saveQ.then(()=>db.collection('data/users/'+userId+'/lists/forge').doc(doc.id).set(doc)).catch(()=>{})}renderSaved()}
+function removeDoc(id){delete saved[id];picked.delete(id);storeAll();if(db&&userId){saveQ=saveQ.then(()=>db.collection('data/users/'+userId+'/lists/forge').doc(id).delete()).catch(()=>{})}renderSaved()}
+const deckName=x=>x.deck?.name||x.title||firstLine(x)||'Untitled';
+const deckCount=x=>x.deck?x.deck.cards.reduce((a,c)=>a+c.qty,0):0;
+const when=t=>{if(!t)return'';const d=new Date(t),now=new Date();const same=d.toDateString()===now.toDateString();return same?'today '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):d.toLocaleDateString([],{month:'short',day:'numeric',year:d.getFullYear()===now.getFullYear()?undefined:'numeric'})};
+function deckList(){return Object.values(saved).filter(x=>x&&x.id).sort((a,b)=>(b.updated||0)-(a.updated||0))}
+function paintDecks(){
+  const L2=$('#dkList'),list=deckList();
+  [...picked].forEach(id=>{if(!saved[id]||!saved[id].deck)picked.delete(id)});
+  $('#dkCount').textContent=list.length?`${list.length} deck${list.length>1?'s':''}`:'';
+  const ready=list.filter(x=>x.deck);
+  $('#dkAll').checked=ready.length>0&&ready.every(x=>picked.has(x.id));$('#dkAll').disabled=!ready.length;
+  const n=picked.size;$('#dkGo').disabled=!n;$('#dkGo').textContent=n?`Analyze selected (${n})`:'Analyze selected';
+  if(!list.length){L2.innerHTML='<p class="dkempty">No decks yet. Build one by chatting, or press Import deck.</p>';return}
+  L2.innerHTML=list.map(x=>{
+    const id=esc(x.id),cur=st.id===x.id,has=!!x.deck;
+    if(confirmDel===x.id)return`<div class="dkrow dkdel" data-id="${id}"><span class="dkmain"><b>Delete “${esc(deckName(x))}”?</b><small>This removes the deck and its chat. Its analyses and playtests stay in their tabs.</small></span><span class="dkbtns"><button type="button" class="dkdanger" data-act="del-yes">Delete</button><button type="button" data-act="del-no">Cancel</button></span></div>`;
+    return`<div class="dkrow ${cur?'dkcur':''}" data-id="${id}">
+      <input type="checkbox" class="dkpick" aria-label="Select ${esc(deckName(x))}" ${picked.has(x.id)?'checked':''} ${has?'':'disabled title="This chat has no deck yet"'}>
+      <span class="dkmain">${renaming===x.id?`<span class="dkren"><input class="dkname" value="${esc(deckName(x))}" aria-label="Deck name" maxlength="80"><button type="button" class="dkok" data-act="ren-save">Save</button><button type="button" data-act="ren-cancel">Cancel</button></span>`:`<b>${esc(deckName(x))}${cur?' <i>open</i>':''}</b>`}
+        <small>${has?esc(x.deck.commander||'No commander')+' · '+deckCount(x)+' cards':'No deck yet'}${x.updated?' · '+esc(when(x.updated)):''}</small></span>
+      <span class="dkbtns"><button type="button" data-act="open">${cur?'Opened':'Open'}</button><span class="dkm"><button type="button" class="dkdots" data-act="menu" aria-haspopup="true" aria-expanded="${openMenu===x.id}" aria-label="More for ${esc(deckName(x))}">⋯</button></span></span>
+      ${openMenu===x.id?`<span class="dkpop" role="menu" aria-label="Deck options"><button type="button" role="menuitem" data-act="open">Open</button><button type="button" role="menuitem" data-act="rename">Rename</button><button type="button" role="menuitem" data-act="analyze" ${has?'':'disabled'}>Analyze</button><button type="button" role="menuitem" class="dkdanger" data-act="delete">Delete</button></span>`:''}
+    </div>`}).join('');
+  if(renaming){const i=L2.querySelector('.dkname');if(i){i.focus();i.select()}}
+}
+function openDecks(selectMode){openMenu=null;confirmDel=null;renaming=null;paintDecks();$('#dkDlg').showModal();$('#dkHint').hidden=!selectMode}
+function openDeck(id){const x=saved[id];if(!x)return;if(busy)ctrl?.abort();st=JSON.parse(JSON.stringify(x));st.removed=st.removed||[];st.suggestions=st.suggestions||[];st.messages=st.messages||[];renderAll();setTab(st.deck?'deck':'chat');$('#dkDlg').close();toast('Opened '+deckName(x)+'.')}
+function doRename(id,val){
+  const x=saved[id];val=String(val||'').trim().slice(0,80);renaming=null;if(!x||!val){paintDecks();return}
+  if(x.deck){x.deck.name=val}else{x.title=val}
+  x.updated=Date.now();
+  if(st.id===id){if(st.deck)st.deck.name=val;st.updated=x.updated;renderDeck()}
+  saveDoc(x);paintDecks();toast('Renamed to '+val+'.');
+}
+function doDelete(id){
+  const x=saved[id];if(!x)return;const nm=deckName(x);confirmDel=null;removeDoc(id);
+  if(st.id===id){if(busy)ctrl?.abort();st=fresh();renderAll()}
+  paintDecks();toast('Deleted '+nm+'.');
+}
+function analyzePicked(ids){
+  const list=ids.map(id=>saved[id]).filter(x=>x&&x.deck&&x.deck.cards.length);
+  if(!list.length){toast('Pick at least one deck that has cards.');return}
+  $('#dkDlg').close();
+  const decks=list.map(x=>({...forgePayload(x.deck),forgeId:x.id,name:deckName(x)}));
+  MTG.show('scope');setTimeout(()=>MTG.h.scopeBatch&&MTG.h.scopeBatch({decks}),20);
+}
+$('#decksBtn').addEventListener('click',()=>openDecks(false));
+$('#dkList').addEventListener('click',e=>{
+  const row=e.target.closest('.dkrow');if(!row)return;const id=row.dataset.id;
+  if(e.target.classList.contains('dkpick')){if(e.target.checked)picked.add(id);else picked.delete(id);paintDecks();return}
+  const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act;
+  if(act==='menu'){openMenu=openMenu===id?null:id;paintDecks();const p=$('#dkList .dkpop button');if(p)p.focus();return}
+  openMenu=null;
+  if(act==='open')return openDeck(id);
+  if(act==='rename'){renaming=id;confirmDel=null;return paintDecks()}
+  if(act==='ren-save')return doRename(id,row.querySelector('.dkname')?.value);
+  if(act==='ren-cancel'){renaming=null;return paintDecks()}
+  if(act==='delete'){confirmDel=id;renaming=null;return paintDecks()}
+  if(act==='del-yes')return doDelete(id);
+  if(act==='del-no'){confirmDel=null;return paintDecks()}
+  if(act==='analyze')return analyzePicked([id]);
+});
+$('#dkList').addEventListener('keydown',e=>{
+  if(e.target.classList.contains('dkname')){if(e.key==='Enter'){e.preventDefault();doRename(e.target.closest('.dkrow').dataset.id,e.target.value)}if(e.key==='Escape'){e.preventDefault();e.stopPropagation();renaming=null;paintDecks()}}
+  else if(e.key==='Escape'&&openMenu){e.preventDefault();e.stopPropagation();openMenu=null;paintDecks()}
+});
+$('#dkAll').addEventListener('change',e=>{deckList().filter(x=>x.deck).forEach(x=>{if(e.target.checked)picked.add(x.id);else picked.delete(x.id)});paintDecks()});
+$('#dkGo').addEventListener('click',()=>analyzePicked([...picked]));
+$('#dkDlg').addEventListener('click',e=>{if(e.target===$('#dkDlg'))$('#dkDlg').close();else if(openMenu&&!e.target.closest('.dkm,.dkpop')){openMenu=null;paintDecks()}});
+MTG.on('openDecks',()=>{setTab('deck');openDecks(true)});
+
 /* ---------- boot ---------- */
 setTab('chat');loadLocal();renderAll();
 (async()=>{
@@ -1320,6 +1443,8 @@ function cardLine(c){const i=Scry.info(c.name);return c.qty+' '+c.name+(i?` | ${
 
 /* ---------- report ---------- */
 function renderReport(){
+  if(batchMode)return;
+  $('#batchView').hidden=true;
   const a=cur,r=a.r,d=derive(a);
   $('#inputView').style.display='none';$('#report').classList.add('on');
   const pw=Math.min(10,Math.max(1,parseFloat(r.power?.score)||5));
@@ -1508,7 +1633,7 @@ function renderSaved(){
   $('#saved').innerHTML=`<option value="">${list.length?'Past analyses ('+list.length+')':'Past analyses'}</option>`+list.map(x=>`<option value="${esc(x.id)}" ${cur&&x.id===cur.id?'selected':''}>${esc((x.r.name||x.commander)+' · '+x.commander)}</option>`).join('');
 }
 function toast(t){const T=$('#toast');T.textContent=t;T.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>T.classList.remove('on'),2600)}
-function showInput(){$('#report').classList.remove('on');$('#inputView').style.display='';R.scrollTo(0,0)}
+function showInput(){$('#batchView').hidden=true;$('#report').classList.remove('on');$('#inputView').style.display='';R.scrollTo(0,0)}
 
 /* ---------- events ---------- */
 $('#list').addEventListener('input',refreshParse);
@@ -1536,6 +1661,60 @@ R.addEventListener('click',async e=>{
   }
 });
 R.addEventListener('submit',e=>{if(e.target.id==='qaForm'){e.preventDefault();ask($('#qaIn').value)}});
+
+/* ---------- analyze several decks in a row, then compare them ---------- */
+let batchMode=false,batch=null;
+function showBatch(){$('#inputView').style.display='none';$('#report').classList.remove('on');$('#batchView').hidden=false;R.scrollTo(0,0)}
+function paintBatch(){
+  const B=$('#batchView'),rows=batch?batch.rows:[];
+  const done=rows.filter(r=>r.status==='done').length,failed=rows.filter(r=>r.status==='failed').length,running=batch&&batch.running;
+  const at=rows.findIndex(r=>r.status==='running');
+  const cell=r=>{
+    if(r.status!=='done')return`<td colspan="6" class="bst ${r.status}">${r.status==='running'?'Analyzing…':r.status==='waiting'?'Waiting':r.status==='stopped'?'Skipped':'Didn’t finish: '+esc(r.err||'try again')}</td>`;
+    const a=saved[r.id];if(!a)return'<td colspan="6">Saved analysis not found</td>';
+    const d=derive(a),pw=parseFloat(a.r.power?.score);
+    return`<td><b>${d.b}</b> ${esc(BN[d.b])}</td><td class="num">${isFinite(pw)?pw.toFixed(1):'–'}</td><td class="num">${money(d.total)}</td><td class="num">${d.combos.length}</td><td class="num">${a.gcs.length}</td><td><button type="button" class="btn bopen" data-id="${esc(r.id)}">Open</button></td>`;
+  };
+  B.innerHTML=`<div class="wrap bwrap">
+    <div class="bhead"><div><h2>${running?`Analyzing ${rows.length} decks`:`${done} of ${rows.length} decks analyzed`}</h2>
+    <p class="lead">${running?`Working on ${at+1} of ${rows.length}. Each deck is saved as it finishes, so you can leave this tab and come back.`:failed?'Some decks didn’t finish. Run them again from My decks in Build.':'Tap Open on any deck for its full report.'}</p></div>
+    <div class="bacts">${running?'<button type="button" class="btn" id="bStop">Stop after this deck</button>':'<button type="button" class="btn" id="bMore">Pick other decks</button><button type="button" class="btn" id="bBack">New analysis</button>'}</div></div>
+    ${running?`<div class="bbar" role="progressbar" aria-valuemin="0" aria-valuemax="${rows.length}" aria-valuenow="${done+failed}"><i style="width:${Math.round((done+failed+.5)/rows.length*100)}%"></i></div>`:''}
+    <div class="scroll"><table class="stack btab"><thead><tr><th>Deck</th><th>Bracket</th><th class="num">Power</th><th class="num">Price</th><th class="num">Combos</th><th class="num">Game Changers</th><th></th></tr></thead>
+    <tbody>${rows.map(r=>`<tr><td><b>${esc(r.p.name||r.p.commander)}</b><br><small>${esc(r.p.commander)}</small></td>${cell(r)}</tr>`).join('')}</tbody></table></div>
+    ${!running&&done>1?'<p class="hint">Prices use today’s Scryfall prices when available, otherwise AI estimates. Brackets follow the official December 2026 rules.</p>':''}
+  </div>`;
+}
+async function runBatch(decks){
+  if(busy||(batch&&batch.running)){toast('An analysis is already running.');return}
+  batch={running:true,stop:false,rows:decks.map(p=>({p,status:'waiting'}))};
+  showBatch();paintBatch();
+  for(const row of batch.rows){
+    if(batch.stop){row.status='stopped';continue}
+    row.status='running';paintBatch();
+    $('#err').textContent='';
+    $('#list').value=MTG.text(row.p);refreshParse();
+    const o=[...$('#cmdSel').options].find(x=>x.value===row.p.commander);if(o)$('#cmdSel').value=row.p.commander;
+    pendingForge=row.p.forgeId||null;quickNext=false;cur=null;
+    const t0=Date.now();batchMode=true;
+    try{await analyze()}catch(e){}
+    batchMode=false;
+    if(cur&&cur.created>=t0){row.status='done';row.id=cur.id;if(row.p.name&&cur.r&&!cur.r.name)cur.r.name=row.p.name}
+    else{row.status='failed';row.err=$('#err').textContent||'Something went wrong'}
+    paintBatch();
+  }
+  batch.running=false;cur=null;renderSaved();paintBatch();
+  const ok=batch.rows.filter(r=>r.status==='done').length;
+  toast(`Finished: ${ok} of ${batch.rows.length} decks analyzed.`);
+}
+$('#batchView').addEventListener('click',e=>{
+  const o=e.target.closest('.bopen');if(o&&saved[o.dataset.id]){cur=JSON.parse(JSON.stringify(saved[o.dataset.id]));cur.qa=cur.qa||[];renderReport();return}
+  if(e.target.id==='bStop'&&batch){batch.stop=true;e.target.disabled=true;e.target.textContent='Stopping after this deck…';return}
+  if(e.target.id==='bBack'){$('#batchView').hidden=true;cur=null;$('#list').value='';refreshParse();renderSaved();showInput();return}
+  if(e.target.id==='bMore'){MTG.show('forge');MTG.h.openDecks&&MTG.h.openDecks();return}
+});
+$('#multiBtn').addEventListener('click',()=>{MTG.show('forge');MTG.h.openDecks&&MTG.h.openDecks()});
+MTG.on('scopeBatch',p=>runBatch(p.decks||[]));
 
 /* ---------- hand-offs between tabs ---------- */
 function scopePayload(){
