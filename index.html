@@ -811,7 +811,7 @@ function renderDeck(){
   <div class="curve" aria-label="Mana curve of non-land cards">${curve.map(v=>`<div class="bar"><em>${v||''}</em><span class="f" style="height:${v/mx*82}%"></span></div>`).join('')}</div>
   <div class="axis" aria-hidden="true">${['0','1','2','3','4','5','6','7+'].map(x=>`<span>${x}</span>`).join('')}</div>
   <div class="types">${TYPES.filter(t=>groups[t]).map(t=>`<span>${t==='Commander'?'Commander':t+'s'} ${groups[t].reduce((a,[c])=>a+c.qty,0)}</span>`).join('')}</div>
-  <div class="acts"><span class="seg" role="group" aria-label="View"><button type="button" class="vw" data-v="cards" aria-pressed="${view==='cards'}">Cards</button><button type="button" class="vw" data-v="list" aria-pressed="${view==='list'}">List</button></span><button type="button" id="copyBtn">Copy decklist</button><button type="button" id="checkBtn">Check this deck</button><button type="button" id="toScope">Analyze it</button><button type="button" id="toProving">Playtest it</button><button type="button" id="useRecs">Add suggestions${recCount(d)}</button></div>
+  <div class="acts"><span class="seg" role="group" aria-label="View"><button type="button" class="vw" data-v="cards" aria-pressed="${view==='cards'}">Cards</button><button type="button" class="vw" data-v="list" aria-pressed="${view==='list'}">List</button></span><button type="button" id="copyBtn">Copy decklist</button><button type="button" id="checkBtn">Check this deck</button><button type="button" id="toScope">Analyze it</button><button type="button" id="toProving">Playtest it</button><button type="button" id="useRecs">Add suggestions${recCount(d)}</button><button type="button" id="cheaper">Make it cheaper</button></div>
   ${TYPES.filter(t=>groups[t]).map(t=>{const g=groups[t].sort((a,b)=>a[0].cmc-b[0].cmc||a[0].name.localeCompare(b[0].name));return `<div class="sec"><h3><span>${t==='Commander'?'Commander':t+'s'}</span><span>${g.reduce((a,[c])=>a+c.qty,0)}</span></h3>${view==='cards'?`<div class="mgrid">${g.map(([c,i])=>tile(c,i)).join('')}</div>`:g.map(([c,i])=>`<div class="row ${c.lock?'locked':''}"><span class="q">${c.qty}</span><span><a href="https://scryfall.com/search?q=${encodeURIComponent('!"'+c.name+'"')}" target="_blank" rel="noopener">${esc(c.name)}</a><span class="role">${c.type!=='Land'?'MV '+c.cmc+(c.role?' · ':''):''}${esc(c.role)}</span></span><span class="btns"><button type="button" class="keep" data-i="${i}" aria-pressed="${!!c.lock}" aria-label="Keep ${esc(c.name)}">Keep</button><button type="button" class="cut" data-i="${i}" aria-label="Cut ${esc(c.name)}">Cut</button></span></div>`).join('')}</div>`}).join('')}
   ${st.removed.length?`<p class="note">Cut so far: ${esc(st.removed.join(', '))}</p>`:''}
   <p class="note">Tap any card for a closer look, its price and legality. AI can occasionally get a card or count wrong; ask “check this deck” anytime.</p>`;
@@ -912,6 +912,7 @@ $('#deckPane').addEventListener('click',async e=>{
     const txt=(cmd.length?'Commander\n'+cmd.map(c=>`${c.qty} ${c.name}`).join('\n')+'\n\nDeck\n':'')+rest.map(c=>`${c.qty} ${c.name}`).join('\n');
     try{await navigator.clipboard.writeText(txt);toast('Decklist copied. Paste it into Arena, Moxfield or Archidekt.')}catch(err){toast('Couldn’t copy here. Try opening the page in its own tab.')}
   }
+  if(e.target.id==='cheaper'){$('#input').value=cheaperMsg(st.deck);autosize();setTab('chat');$('#input').focus();toast('Your request is in the message box. Add a target price if you like, then press Send.');return}
   if(e.target.id==='useRecs'){const recs=gatherRecs(st.deck);
     if(!recs.length){toast('No suggestions yet for this deck. Press Analyze it or Playtest it first, then come back.');return}
     $('#input').value='Add these suggestions from my analysis and playtests, keeping the deck at '+(/commander/i.test(st.deck.format)?'100':'the right number of')+' cards. Skip any that don’t fit what I want, and tell me what you changed:\n'+recs.map(u=>`- Add ${u.add}${u.cut?', cut '+u.cut:''}${u.why?' ('+u.why+')':''} [from ${u.from}]`).join('\n');
@@ -927,6 +928,19 @@ $('#tChat').addEventListener('click',()=>setTab('chat'));
 $('#tDeck').addEventListener('click',()=>setTab('deck'));
 
 /* ---------- hand-offs between tabs ---------- */
+function cheaperMsg(d){
+  const cmd=forgePayload(d).commander,have=new Set(d.cards.map(c=>c.name.toLowerCase()));
+  const b=MTG.get('scopeBudget',cmd);
+  const swaps=(b&&Array.isArray(b.items)?b.items:[]).filter(u=>u&&u.card&&u.swap&&have.has(String(u.card).toLowerCase())&&!have.has(String(u.swap).toLowerCase()));
+  let m='Make this deck cheaper. Keep the same game plan, keep it at '+(/commander/i.test(d.format)?'100':'the right number of')+' cards, and replace expensive cards with budget cards that do a similar job. Tell me each swap and roughly how much it saves.';
+  if(swaps.length)m+='\nStart with these budget swaps from my analysis:\n'+swaps.map(u=>`- Replace ${u.card} with ${u.swap}${isFinite(+u.save)&&+u.save>0?' (saves about $'+Math.round(+u.save)+')':''}`).join('\n')+'\nThen suggest any other expensive cards worth swapping.';
+  else{
+    const S=window.Scry,priced=S&&S.info?d.cards.map(c=>{const i=S.info(c.name);return i&&i.usd?{n:c.name,v:i.usd*c.qty}:null}).filter(Boolean).sort((a,b)=>b.v-a.v):[];
+    if(priced.length){const tot=priced.reduce((s,x)=>s+x.v,0);m+='\nThe deck costs about $'+Math.round(tot)+' today. The most expensive cards are:\n'+priced.slice(0,8).map(x=>`- ${x.n} ($${x.v.toFixed(2)})`).join('\n');}
+    else m+=' Start with the most expensive cards.';
+  }
+  return m+'\nTarget price (optional): ';
+}
 function recCount(d){const n=gatherRecs(d).length;return n?' ('+n+')':''}
 function gatherRecs(d){
   if(!d)return[];const cmd=forgePayload(d).commander;
@@ -1354,6 +1368,7 @@ function scopePayload(){
   const cmdRow=d.rows.find(x=>cn.includes(norm(x.name)));
   return{from:'Deckscope',name:cur.r.name||'',commander:cur.commander,cmdMv:cmdRow?.mv||0,colors:cur.r.colors||'',cards:d.rows.filter(x=>!cn.includes(norm(x.name))).map(x=>({name:x.name,qty:x.qty,type:x.type,mv:x.mv,role:(x.tags||[]).join(', ')}))};
 }
+MTG.provide('scopeBudget',cmd=>{const k=norm(cmd);const x=Object.values(saved).filter(v=>v&&v.r&&!v.r.quick&&L(v.r.budget).length&&norm(v.commander)===k).sort((a,b)=>(b.updated||0)-(a.updated||0))[0];return x?{when:x.updated,items:L(x.r.budget)}:null});
 MTG.provide('scopeRecs',cmd=>{const k=norm(cmd);const x=Object.values(saved).filter(v=>v&&v.r&&!v.r.quick&&norm(v.commander)===k).sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
   return x?{when:x.updated,items:[...L(x.r.upgrades).map(u=>({add:u.add,cut:u.cut,why:u.why,from:'Analyze'}))]}:null});
 MTG.on('scope',p=>{
