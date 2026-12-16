@@ -26,6 +26,10 @@ body{display:flex;flex-direction:column;background:var(--nbg);color:var(--nink);
 #app-forge.on{display:flex!important;flex-direction:column;overflow:hidden}
 #app-proving #arena{min-height:100%}
 @media(max-width:640px){.gb span.gn{display:none}.gt{flex:1}.gt button{flex:1;padding:0 6px}}
+#app-forge .dsearch{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:12px 0 2px}
+#app-forge #deckQ{flex:1 1 220px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px;font:inherit;font-size:16px}
+#app-forge #deckQn{font-size:14px;color:var(--mute);white-space:nowrap}
+#app-forge .qhide{display:none!important}
 #app-forge dialog.imp{border:0;border-radius:18px;padding:0;width:min(640px,94vw);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.45)}
 #app-forge dialog.imp::backdrop{background:rgba(10,6,14,.6)}
 #app-forge dialog.imp form{padding:20px 22px 22px;display:grid;gap:12px}
@@ -846,11 +850,12 @@ function renderDeck(){
   <div class="curve" aria-label="Mana curve of non-land cards">${curve.map(v=>`<div class="bar"><em>${v||''}</em><span class="f" style="height:${v/mx*82}%"></span></div>`).join('')}</div>
   <div class="axis" aria-hidden="true">${['0','1','2','3','4','5','6','7+'].map(x=>`<span>${x}</span>`).join('')}</div>
   <div class="types">${TYPES.filter(t=>groups[t]).map(t=>`<span>${plural(t)} ${groups[t].reduce((a,[c])=>a+c.qty,0)}</span>`).join('')}</div>
-  <div class="acts"><span class="seg" role="group" aria-label="View"><button type="button" class="vw" data-v="cards" aria-pressed="${view==='cards'}">Cards</button><button type="button" class="vw" data-v="list" aria-pressed="${view==='list'}">List</button></span><button type="button" id="copyBtn">Copy decklist</button><button type="button" id="checkBtn">Check this deck</button><button type="button" id="toScope">Analyze it</button><button type="button" id="toProving">Playtest it</button><button type="button" id="useRecs">Add suggestions${recCount(d)}</button><button type="button" id="cheaper">Make it cheaper</button></div>
+  <div class="acts"><span class="seg" role="group" aria-label="View"><button type="button" class="vw" data-v="cards" aria-pressed="${view==='cards'}">Cards</button><button type="button" class="vw" data-v="list" aria-pressed="${view==='list'}">List</button></span><button type="button" id="copyBtn">Copy decklist</button><button type="button" id="checkBtn">Check this deck</button><button type="button" id="toScope">Analyze it</button><button type="button" id="toProving">Playtest it</button><button type="button" id="useRecs">Add suggestions${recCount(d)}</button><button type="button" id="cheaper">Make it cheaper</button></div><div class="dsearch"><input id="deckQ" type="search" autocomplete="off" aria-label="Search this deck" placeholder="Search this deck: name, type, role or rules text" value="${esc(deckQuery)}"><span id="deckQn" aria-live="polite"></span></div><p id="deckQnone" class="note" hidden>No cards in this deck match. Try a shorter word, like “draw” or “dragon”.</p>
   ${TYPES.filter(t=>groups[t]).map(t=>{const g=groups[t].sort((a,b)=>a[0].cmc-b[0].cmc||a[0].name.localeCompare(b[0].name));return `<div class="sec"><h3><span>${plural(t)}</span><span>${g.reduce((a,[c])=>a+c.qty,0)}</span></h3>${view==='cards'?`<div class="mgrid">${g.map(([c,i])=>tile(c,i)).join('')}</div>`:g.map(([c,i])=>`<div class="row ${c.lock?'locked':''}"><span class="q">${c.qty}</span><span><a href="https://scryfall.com/search?q=${encodeURIComponent('!"'+c.name+'"')}" target="_blank" rel="noopener">${esc(c.name)}</a><span class="role">${c.type!=='Land'?'MV '+c.cmc+(c.role?' · ':''):''}${esc(c.role)}</span></span><span class="btns"><button type="button" class="keep" data-i="${i}" aria-pressed="${!!c.lock}" aria-label="Keep ${esc(c.name)}">Keep</button><button type="button" class="cut" data-i="${i}" aria-label="Cut ${esc(c.name)}">Cut</button></span></div>`).join('')}</div>`}).join('')}
   ${st.removed.length?`<p class="note">Cut so far: ${esc(st.removed.join(', '))}</p>`:''}
   <p class="note">Tap any card for a closer look, its price and legality. AI can occasionally get a card or count wrong; ask “check this deck” anytime.</p>`;
   updateSF(d);
+  applyDeckSearch();
 }
 const sfOne=n=>'https://scryfall.com/search?q='+encodeURIComponent('!"'+n+'"');
 const sfMany=ns=>'https://scryfall.com/search?unique=cards&as=grid&order=cmc&q='+encodeURIComponent([...new Set(ns)].map(n=>'!"'+n+'"').join(' or '));
@@ -1091,6 +1096,33 @@ $('#impText').addEventListener('input',impRefresh);
 $('#impFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;if(f.size>500000){$('#impErr').textContent='That file is too large to be a decklist.';return}$('#impText').value=await f.text();if(!$('#impName').value)$('#impName').value=f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim();impRefresh();e.target.value=''});
 $('#impGo').addEventListener('click',doImport);
 $('#impDlg').addEventListener('click',e=>{if(e.target===$('#impDlg'))$('#impDlg').close()});
+
+/* ---------- search the cards in this deck ---------- */
+let deckQuery='';
+function cardHay(c){
+  const i=window.Scry&&Scry.info?Scry.info(c.name):null;
+  return [c.name,c.type,c.role,c.line,c.text,c.cost,i&&i.type,i&&i.text].filter(Boolean).join(' ').toLowerCase();
+}
+function applyDeckSearch(){
+  const P=$('#deckPane');if(!P||!st.deck)return;
+  const words=deckQuery.toLowerCase().split(/\s+/).filter(Boolean);
+  let shown=0,total=0;
+  P.querySelectorAll('.sec').forEach(sec=>{
+    let any=false;
+    sec.querySelectorAll('.mc,.row').forEach(el=>{
+      const b=el.querySelector('[data-i]');if(!b)return;
+      const c=st.deck.cards[+b.dataset.i];if(!c)return;
+      total+=c.qty;
+      const ok=!words.length||words.every(w=>cardHay(c).includes(w));
+      el.classList.toggle('qhide',!ok);if(ok){any=true;shown+=c.qty}
+    });
+    sec.classList.toggle('qhide',!any);
+  });
+  const n=$('#deckQn');if(n)n.textContent=words.length?(shown?`${shown} of ${total} cards match`:'No cards match'):'';
+  const none=$('#deckQnone');if(none)none.hidden=!(words.length&&!shown);
+}
+$('#deckPane').addEventListener('input',e=>{if(e.target.id==='deckQ'){deckQuery=e.target.value;applyDeckSearch()}});
+$('#deckPane').addEventListener('keydown',e=>{if(e.target.id==='deckQ'&&e.key==='Escape'){e.target.value='';deckQuery='';applyDeckSearch()}});
 
 /* ---------- boot ---------- */
 setTab('chat');loadLocal();renderAll();
