@@ -97,7 +97,21 @@ def main():
     if src:
         cards = json.load(open(src, encoding='utf-8'))
     else:
-        meta = json.loads(get('https://api.scryfall.com/bulk-data/oracle-cards'))
+        meta = None
+        for attempt in range(4):
+            for url in ('https://api.scryfall.com/bulk-data/oracle-cards', 'https://api.scryfall.com/bulk-data'):
+                raw = json.loads(get(url))
+                items = raw.get('data') if isinstance(raw.get('data'), list) else [raw]
+                meta = next((x for x in items if x.get('type') == 'oracle_cards' and x.get('download_uri')), None)
+                if meta:
+                    break
+                print('  unexpected answer from', url, json.dumps(raw)[:300], flush=True)
+                time.sleep(2)
+            if meta:
+                break
+            time.sleep(20)
+        if not meta:
+            sys.exit('Could not find the Oracle Cards file on Scryfall.')
         print('Downloading', meta['download_uri'], f"({meta.get('size', 0) // 1_000_000} MB)", flush=True)
         cards = json.loads(get(meta['download_uri']))
     best = {}
