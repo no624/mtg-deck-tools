@@ -41,4 +41,8 @@ This repository is served with GitHub Pages (Settings → Pages → Deploy from 
 - `manifest.webmanifest`, `icons/`: the app's name and icons for installing
 - `sw.js`: offline helper (keeps the app and card pictures you've seen on the device)
 
+## Credits
+
+Made by [no624](https://github.com/no624), built together with Claude by Anthropic.
+
 Not affiliated with Wizards of the Coast or Scryfall.
