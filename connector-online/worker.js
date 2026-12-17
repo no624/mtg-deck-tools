@@ -147,6 +147,8 @@ async function fromPlaygroup(url) {
   const res = await fetch(url, { headers: { ...BROWSER, Accept: 'text/html' } });
   if (!res.ok) throw new Error('Playgroup answered with status ' + res.status + '. Check the link, or paste the list instead.');
   const html = await res.text();
+  if (/\/users\/sign_in/.test(res.url) || /<title>\s*Sign in \| Playgroup/i.test(html) || (res.url && new URL(res.url).pathname === '/'))
+    throw new Error('This Playgroup link only opens for people signed in to Playgroup (it’s a private or member-only deck), so it can’t be read from the link. Open it on Playgroup while signed in, copy the card list and paste it here instead, or use the deck’s public Playgroup, Archidekt or Moxfield link.');
   const m = html.match(/https?:(?:\/\/|%2F%2F)(?:www\.)?(archidekt\.com(?:\/|%2F)decks(?:\/|%2F)\d+|moxfield\.com(?:\/|%2F)decks(?:\/|%2F)[A-Za-z0-9_-]+)/i);
   if (!m) throw new Error('This Playgroup deck isn’t linked to Archidekt or Moxfield, so its full list can’t be read from the link. On Playgroup, open the deck’s card list, or paste the list instead.');
   const src = deckSource(decodeURIComponent(m[0]));
