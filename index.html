@@ -28,6 +28,7 @@ body{display:flex;flex-direction:column;background:var(--nbg);color:var(--nink);
 .gt{display:flex;gap:6px}
 .gins{min-height:44px;border-radius:10px;border:1px solid #d9a93b;background:transparent;color:#f3d58a;padding:0 14px;font:inherit;font-weight:700;cursor:pointer;margin-right:4px}.gins:hover{background:rgba(217,169,59,.15)}.gins:focus-visible{outline:3px solid #d9a93b;outline-offset:2px}
 .gins{display:inline-flex;align-items:center;gap:6px}.gins[hidden]{display:none}
+#installHow{max-width:min(440px,calc(100vw - 32px));border:1px solid #3a3250;border-radius:14px;background:#17121f;color:#f1ecfa;padding:22px;font:inherit}#installHow::backdrop{background:rgba(0,0,0,.6)}#installHow b{color:#f3d58a}
 @media(max-width:640px){.gins{padding:0 9px;margin-right:0}.gins .gi-t{display:none}}
 .gt button{min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:transparent;color:#d9d2ec;padding:0 16px;font:inherit;font-weight:700;cursor:pointer}
 .gt button[aria-current=page]{background:var(--c);border-color:var(--c);color:#fff}
@@ -2343,9 +2344,23 @@ renderSaved();
 </script>
 <script>
 (()=>{const b=document.getElementById('installBtn');let ev=null;
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 if('serviceWorker'in navigator&&/^https?:$/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if(b&&!standalone)b.hidden=false;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;if(b)b.hidden=false});
-if(b)b.addEventListener('click',async()=>{if(!ev)return;ev.prompt();try{await ev.userChoice}catch(e){}ev=null;b.hidden=true});
+const SITE='https://no624.github.io/mtg-deck-tools/';
+function howTo(){const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),android=/Android/.test(ua);
+  if(location.protocol==='file:')return['This is a downloaded copy, which can’t be installed.','Open <b>'+SITE+'</b> in Edge or Chrome, then press Install app there. Your decks here stay in this copy; use Menu → Download backup to move them.'];
+  if(ios)return['Add it to your Home Screen','In <b>Safari</b>, tap <b>Share</b> (the square with an arrow), then <b>Add to Home Screen</b>, then <b>Add</b>.'];
+  if(/OPR\/|Opera|OPX\/|Firefox\//.test(ua)&&!android)return['This browser can’t install apps','Open <b>'+SITE+'</b> in <b>Microsoft Edge</b> or <b>Google Chrome</b> and press Install app there.'];
+  if(/Edg\//.test(ua))return['Install with Edge','Click the <b>app icon</b> at the right end of the address bar (a square with an arrow), or open <b>⋯ → Apps → Install MTG Deck Tools</b>.'];
+  if(android)return['Install on Android','Tap <b>⋮</b> (top right), then <b>Install app</b> or <b>Add to Home screen</b>.'];
+  return['Install with Chrome','Click the <b>install icon</b> at the right end of the address bar, or open <b>⋮ → Cast, save and share → Install page as app</b>.']}
+function showHow(){const[t,m]=howTo();let d=document.getElementById('installHow');
+  if(!d){d=document.createElement('dialog');d.id='installHow';d.className='mt';document.body.appendChild(d)}
+  d.innerHTML='<h2 style="margin:0 0 8px;font-size:1.2rem">'+t+'</h2><p style="margin:0 0 16px;line-height:1.5">'+m+'</p><p style="margin:0 0 16px;line-height:1.5;opacity:.8">If it’s already installed, open MTG Deck Tools from your Start menu or Home Screen.</p><button type="button" class="gins" style="margin:0" onclick="this.closest(\'dialog\').close()">OK</button>';
+  d.showModal()}
+if(b)b.addEventListener('click',async()=>{if(!ev){showHow();return}ev.prompt();let r=null;try{r=await ev.userChoice}catch(e){}ev=null;if(r&&r.outcome==='accepted')b.hidden=true});
 addEventListener('appinstalled',()=>{if(b)b.hidden=true});})();
 </script>
 </body>
