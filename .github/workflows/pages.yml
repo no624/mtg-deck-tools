@@ -1,0 +1,52 @@
+# Publishes the website and the daily card list (for the online MTG Scryfall connector) to GitHub Pages.
+# Runs on every push, once a day after Scryfall updates its card file, and by hand (Actions -> Run workflow).
+name: Publish site and card list
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 11 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Copy the website
+        run: |
+          mkdir -p _site
+          rsync -a --exclude .git --exclude .github --exclude tools --exclude _site ./ _site/
+      - name: Build the card list from Scryfall's daily file
+        run: python3 tools/build_carddata.py _site
+      - name: Test the online connector with the new card list
+        run: node connector-online/test.mjs _site/carddata --real-images
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

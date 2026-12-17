@@ -1,0 +1,8 @@
+# Cloudflare Workers build settings for the online MTG Scryfall connector.
+# The connector's private address part is a Worker secret named SECRET (Settings -> Variables and Secrets).
+name = "mtg-scryfall"
+main = "worker.js"
+compatibility_date = "2026-12-17"
+
+[observability]
+enabled = true
