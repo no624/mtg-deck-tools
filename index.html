@@ -1846,10 +1846,10 @@ function renderOpts(){$('#opts').innerHTML=Object.entries(OPT).map(([k,o])=>`<di
 
 /* ---------- AI helpers ---------- */
 function parseJSON(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<=a)return null;try{return JSON.parse(t.slice(a,b+1))}catch(e){return null}}
-async function ask(p,tries=2,onText,onRetry){
+async function ask(p,tries=2,onText,onRetry,tier='complex'){/*SPEED2*/
   for(let i=0;i<tries;i++){
     if(i&&onRetry)onRetry();
-    const res=await sample(p,{modelTier:'complex',cache:false,signal:ctrl.signal,...(onText?{onText:({text})=>onText(text)}:{})});
+    const res=await sample(p,{modelTier:tier,cache:false,signal:ctrl.signal,...(onText?{onText:({text})=>onText(text)}:{})});
     const j=parseJSON(res.text||'');if(j)return j;
   }
   throw{code:'parse'};
@@ -1865,7 +1865,7 @@ async function readDeck(r){
 Commander: ${r.commander}
 ${deckText(r)}
 
-Return ONLY JSON: {"bracket":3}`,2).then(j=>parseInt(j.bracket)).catch(()=>3);
+Return ONLY JSON: {"bracket":3}`,2,null,null,'quick').then(j=>parseInt(j.bracket)).catch(()=>3);
   r.bracket=3;
   bracketP=bq.then(b=>{r.bracket=Math.min(5,Math.max(1,parseInt(b)||3));return r.bracket});
   try{await Scry.get(names)}catch(x){}
@@ -1981,7 +1981,8 @@ async function loop(){
       addLog(`<b>Turn ${esc(t.t)}.</b> ${t.drew?'Drew '+esc(t.drew)+'. ':''}${esc(t.you)} <b>Them:</b> ${esc(t.opp)} <b>Life</b> ${esc(t.life?.you)} / ${esc(L(t.life?.opp).join(', '))}`);
       V.idx++;
     }else if(V.gen&&V.idx>=V.q.length){V.loopP=null;return}
-    else{if(!V.paused)caption('',V.q.length?`Turn ${V.q.length+1} is being played…`:'Shuffling up and drawing opening hands…',null,true);await sleep(200)}
+    else{if(!V.paused){V.waitAt=V.waitAt&&V.waitFor===V.q.length?V.waitAt:Date.now();V.waitFor=V.q.length;const sec=Math.round((Date.now()-V.waitAt)/1000);
+      caption('',(V.q.length?`Turn ${V.q.length+1} is being played…`:'Shuffling up and drawing opening hands…')+(sec>=3?` ${sec}s`:'')+(sec>=20&&!V.q.length?' The AI sets up the whole game before turn 1 appears; later turns follow quickly.':''),null,true)}await sleep(200)}
   }
 }
 function viewerFinish(g){
@@ -2035,7 +2036,7 @@ Return ONLY JSON, no code fences:
 {"opponents":[{"commander":"...","style":"..."}],"turns":[{"t":1,"drew":"card(s) the player drew this turn, or empty","you":"what the player did, under 30 words","opp":"what the opponent(s) did, under 35 words","life":{"you":40,"opp":[40${pod?',40,40':''}]},"board":{"you":["the player's permanents on the battlefield at end of this round, lands summarised as e.g. '5 lands', max 10, most important first"],"opp":[[${pod?'"opponent 1 permanents"],["opponent 2"],["opponent 3"':'"opponent permanents, same style, max 8"'}]]}}],
 Write "opponents" first and then each turn in order, so the game can be shown live as you write it."winner":"you|opponent|none","winTurn":7,"ending":"1-2 sentences on how it ended","mvp":["player's cards that mattered most"],"stuck":["player's cards that were drawn but stuck or useless"],"missing":["what the player's deck needed and lacked"],"keyMoments":["2-4 turning points"],"grade":"A-F for how the player's deck performed"}`,2,
   text=>{if(!show)return;if(!V.opps){const o=extractOpps(text);if(o)viewerOpps(o)}const t=extractTurns(text);for(let k=V.q.length;k<t.length;k++)V.q.push(t[k])},
-  ()=>{if(show)viewerReset()});
+  ()=>{if(show)viewerReset()},'default');
   g.pod=pod;g.first=first;g.mulls=mulls;g.hand=hand;g.style=style;g.ob=ob;g.n=i+1;
   return g;
 }
