@@ -67,9 +67,20 @@ def download_url(meta):
         for x in vals:
             if isinstance(x, dict):
                 x = x.get('uri') or x.get('url') or x.get('download_uri')
-            if isinstance(x, str) and re.search(r'\.json(\.gz)?(\?|$)', x):
+            if isinstance(x, str) and re.search(r'\.jsonl?(\.gz)?(\?|$)', x):
                 return x
     return None
+
+
+def parse_cards(body):
+    """A JSON array, or JSON Lines (one card per line), optionally gzip-compressed."""
+    if body[:2] == b'\x1f\x8b':
+        import gzip
+        body = gzip.decompress(body)
+    text = body.decode('utf-8').lstrip()
+    if text.startswith('['):
+        return json.loads(text)
+    return [json.loads(line) for line in text.splitlines() if line.strip()]
 
 
 def img_path(uris):
@@ -111,7 +122,7 @@ def main():
     out = sys.argv[1] if len(sys.argv) > 1 else 'site'
     src = sys.argv[sys.argv.index('--file') + 1] if '--file' in sys.argv else None
     if src:
-        cards = json.load(open(src, encoding='utf-8'))
+        cards = parse_cards(open(src, 'rb').read())
     else:
         meta = None
         for attempt in range(4):
@@ -132,10 +143,7 @@ def main():
         link = download_url(meta)
         print('Downloading', link, f"({(meta.get('size') or 0) // 1_000_000} MB)", flush=True)
         body = get(link)
-        if link.endswith('.gz') or body[:2] == b'\x1f\x8b':
-            import gzip
-            body = gzip.decompress(body)
-        cards = json.loads(body)
+        cards = parse_cards(body)
     best = {}
     for c in cards:
         if c.get('layout') in SKIP_LAYOUTS or not c.get('name'):
