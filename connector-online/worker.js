@@ -146,6 +146,7 @@ async function fromMoxfield(id) {
 async function fromPlaygroup(url) {
   const res = await fetch(url, { headers: { ...BROWSER, Accept: 'text/html' } });
   if (res.status === 404 || res.status === 403) throw new Error('This Playgroup deck is private, so only signed-in Playgroup members can see it. Either make it public on Playgroup (in the deck’s settings) and try the link again, or open it on Playgroup, copy the card list and paste it here.');
+  if (res.status === 404) throw new Error('Playgroup only shows this deck to people signed in (it isn’t public), so it can’t be read from the link. Open it on Playgroup while signed in, copy the card list and paste it here instead.');
   if (!res.ok) throw new Error('Playgroup answered with status ' + res.status + '. Check the link, or paste the list instead.');
   const html = await res.text();
   if (/\/users\/sign_in/.test(res.url) || /<title>\s*Sign in \| Playgroup/i.test(html) || (res.url && new URL(res.url).pathname === '/'))
