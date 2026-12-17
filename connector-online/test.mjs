@@ -34,6 +34,8 @@ const want = JSON.parse(process.env.TEST_NAMES || '["Sol Ring","Lightning Bolt",
 const deck = JSON.parse((await tool('deck_lookup', { names: want })).content[0].text);
 check('deck_lookup finds real cards', deck.cards.length >= want.length - 1, deck.cards.map(c => c.name + ' $' + c.usd).join('; '));
 check('deck_lookup reports misses', deck.not_found.includes('Not A Real Card Name'), JSON.stringify(deck.not_found));
+const bolt = deck.cards.find(c => c.requested === 'Lightning Bolt');
+check('exact names win over back faces', bolt && bolt.name === 'Lightning Bolt', bolt && bolt.name);
 const sol = deck.cards.find(c => c.name === 'Sol Ring');
 check('card details', sol && sol.cmc === 1 && /Artifact/.test(sol.type_line) && sol.commander_legality && /\{T\}/.test(sol.oracle_text));
 check('picture links', sol && /^https:\/\/cards\.scryfall\.io\/small\/front\/.+\.jpg/.test(sol.images.small), sol && sol.images.small);

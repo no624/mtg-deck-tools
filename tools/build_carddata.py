@@ -152,12 +152,15 @@ def main():
         for f in c.get('card_faces') or []:
             if f.get('name'):
                 keys.add(norm(f['name']))
+        own = norm(c['name'])
         for k in keys:
-            if k and (k not in best or rank(c) < rank(best[k])):
-                best[k] = c
+            # a card's own (front) name beats another card's back-face name, then the usual ranking
+            score = (k != own,) + rank(c)
+            if k and (k not in best or score < best[k][0]):
+                best[k] = (score, c)
     shards = [[] for _ in range(SHARDS)]
     done = {}
-    for k, c in best.items():
+    for k, (_, c) in best.items():
         cid = id(c)
         if cid not in done:
             done[cid] = json.dumps(compact(c), ensure_ascii=False, separators=(',', ':'))
