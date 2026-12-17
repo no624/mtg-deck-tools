@@ -1,12 +1,14 @@
 # Publishes the website and the daily card list (for the online MTG Scryfall connector) to GitHub Pages.
-# Runs on every push, once a day after Scryfall updates its card file, and by hand (Actions -> Run workflow).
+# Runs on every push, twice a day (after Scryfall updates its card file), and by hand (Actions -> Run workflow).
 name: Publish site and card list
 
 on:
   push:
     branches: [main]
   schedule:
+    # twice a day, in case GitHub delays or skips one
     - cron: '23 11 * * *'
+    - cron: '23 23 * * *'
   workflow_dispatch:
 
 permissions:
