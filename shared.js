@@ -10,7 +10,14 @@ const norm=n=>String(n).toLowerCase().replace(/[’‘`]/g,"'").split(' // ')[0]
 const PROV={
   gemini:{name:'Google Gemini',tag:'Free',blurb:'Free every day, with a limit on how many requests per minute and per day.',def:'gemini-3.8-flash',alts:['gemini-3.5-flash-lite','gemini-3.6-flash'],
     keyUrl:'https://aistudio.google.com/apikey',ph:'AIza…',
-    steps:['Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> and sign in with a Google account.','Press <b>Create API key</b> (no card needed).','Copy the key and paste it below.']},
+    steps:['Press <b>Get a free key</b> below. It opens Google AI Studio in a new tab. Sign in with a <b>personal</b> Google account (school and work accounts often have it switched off).',
+      'The first time, Google asks you to accept its terms. Tick the boxes and press <b>Continue</b>.',
+      'On the <b>API keys</b> page: if a key is already listed, press its <b>copy</b> button. If not, press <b>Create API key</b>; if it asks for a project, choose the one it offers or create a new one. No card is needed.',
+      'Come back to this tab, paste the key in the box below, press <b>Check key</b>, then <b>Save</b>.'],
+    help:['Can’t see <b>API keys</b>? Go straight to <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, or look for <b>Get API key</b> in the menu on the left (☰ on small screens).',
+      'Says it’s <b>not available</b> or access is denied? Try a personal Gmail account. Google requires you to be 18 or older, and AI Studio isn’t offered in every country.',
+      'On a phone and the buttons are hidden? Turn on <b>Desktop site</b> in your browser’s menu.',
+      'The key is one long line of letters and numbers (older keys start with <b>AIza</b>). Copy all of it, with nothing before or after.']},
   openrouter:{name:'OpenRouter',tag:'Free',blurb:'Free models, about 50 requests a day. Quality varies by model.',def:'openrouter/free',alts:[],
     keyUrl:'https://openrouter.ai/keys',ph:'sk-or-…',
     steps:['Sign up free at <a href="https://openrouter.ai" target="_blank" rel="noopener">openrouter.ai</a>.','Open <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">Keys</a> and press <b>Create key</b>.','Copy the key and paste it below.']},
@@ -239,6 +246,20 @@ let dlg,cdlg,note,noteT;
 function notify(t){if(!note){note=document.createElement('div');note.className='mt-note';note.setAttribute('role','status');document.body.appendChild(note)}note.textContent=t;note.classList.add('on');clearTimeout(noteT);noteT=setTimeout(()=>note.classList.remove('on'),6000)}
 window.mtNotify=notify;
 function backupData(){const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k!==SK&&k!==CK&&/^(deckforge|deckscope|proving|mtgtools)\./.test(k))o[k]=localStorage.getItem(k)}return o}
+/* Paste clean-up and a free key check (lists models; uses no AI credits) */
+function cleanKey(v){return String(v||'').trim().replace(/^["'`\s]+|["'`\s]+$/g,'').replace(/^(key|api[_ ]?key)\s*[:=]\s*/i,'').replace(/\s+/g,'')}
+async function checkKey(p,k){
+  const ask={gemini:()=>fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1',{headers:{'x-goog-api-key':k}}),
+    openrouter:()=>fetch('https://openrouter.ai/api/v1/key',{headers:{authorization:'Bearer '+k}}),
+    anthropic:()=>fetch('https://api.anthropic.com/v1/models?limit=1',{headers:{'x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}})}[p];
+  const who=PROV[p].name.replace(/^(Google|Anthropic) /,'');
+  if(p==='gemini'&&k.length<30)return{ok:false,msg:'That looks too short to be a key. Copy the whole key, with nothing before or after it.'};
+  let res;try{res=await ask()}catch(e){return{ok:false,msg:'Couldn’t reach '+who+'. Check your internet connection and try again.'}}
+  if(res.ok)return{ok:true,msg:'✓ This key works. Press Save to use it.'};
+  if(res.status===429)return{ok:true,msg:'✓ This key is valid, but it’s at its limit for now. Save it; it will work again shortly.'};
+  if(res.status===400||res.status===401||res.status===403)return{ok:false,msg:who+' didn’t accept this key. Make sure you copied all of it, or create a new key and try again.'};
+  return{ok:false,msg:who+' answered with an error ('+res.status+'). Try again in a minute.'}
+}
 function buildMenu(){
   dlg=document.createElement('dialog');dlg.className='mt';
   dlg.innerHTML=`<form method="dialog" class="mt-in" id="mtForm">
@@ -247,9 +268,12 @@ function buildMenu(){
    <div><b style="font-size:15px">Choose your AI</b>
    <div class="mt-pv" id="mtPv" role="radiogroup" aria-label="AI service">${ORDER.map(p=>`<label class="mt-po"><input type="radio" name="mtP" value="${p}"><span><b>${PROV[p].name} <i class="${PROV[p].tag==='Free'?'f':'p'}">${PROV[p].tag}</i></b><small>${PROV[p].blurb}</small><em class="mt-ok" data-ok="${p}"></em></span></label>`).join('')}</div></div>
    <ol class="mt-steps" id="mtSteps"></ol>
+   <div class="mt-row" id="mtGetRow"><a class="mt-b p" id="mtGet" target="_blank" rel="noopener" href="#">Get a free key</a></div>
+   <details class="s" id="mtHelpBox"><summary>Can’t find your key?</summary><ul class="mt-list" id="mtHelp"></ul></details>
    <label><span id="mtKeyLab">API key</span><input id="mtKey" type="password" autocomplete="off" spellcheck="false"></label>
+   <p class="s" id="mtCheckMsg" role="status" aria-live="polite" style="margin:-4px 0 0"></p>
    <details class="s"><summary>Advanced: model</summary><label style="margin-top:8px">Model name<input id="mtModel" autocomplete="off" spellcheck="false"></label><p class="s" style="margin-top:6px">Leave blank for the recommended model.</p></details>
-   <div class="mt-row"><button class="mt-b p" value="save" id="mtSave">Save</button><button class="mt-b" type="button" id="mtShow">Show key</button><button class="mt-b" value="cancel" formnovalidate>Close</button></div>
+   <div class="mt-row"><button class="mt-b p" value="save" id="mtSave">Save</button><button class="mt-b" type="button" id="mtCheck">Check key</button><button class="mt-b" type="button" id="mtShow">Show key</button><button class="mt-b" value="cancel" formnovalidate>Close</button></div>
    <div><b style="font-size:15px">Go to</b><div class="mt-apps" style="margin-top:8px">${APPS.map(([k,n,d])=>`<a href="#" data-tab="${k}"><b>${n}</b><span>${d}</span></a>`).join('')}</div></div>
    <p class="s">Keys are stored only in this browser on this device and sent only to the AI service you picked. Each person makes their own key; never share yours. These AI services require you to be 18 or older under their terms.</p>
    <p class="s">Card pictures, prices and card data come from Scryfall and are free for everyone, even without an AI key. Not affiliated with Wizards of the Coast or Scryfall.</p>
@@ -260,14 +284,22 @@ function buildMenu(){
   const pick=p=>{const s=draft;s.provider=p;dlg.querySelectorAll('input[name=mtP]').forEach(r=>r.checked=r.value===p);
     dlg.querySelector('#mtSteps').innerHTML=PROV[p].steps.map(x=>`<li>${x}</li>`).join('');
     dlg.querySelector('#mtKeyLab').textContent=PROV[p].name+' API key';
+    const g=dlg.querySelector('#mtGet');g.href=PROV[p].keyUrl||'#';g.textContent=PROV[p].tag==='Free'?'Get a free key':'Get a key';
+    const hb=dlg.querySelector('#mtHelpBox');hb.hidden=!PROV[p].help;hb.open=false;dlg.querySelector('#mtHelp').innerHTML=(PROV[p].help||[]).map(x=>`<li>${x}</li>`).join('');
+    dlg.querySelector('#mtCheckMsg').textContent='';
     const k=dlg.querySelector('#mtKey');k.value=s.keys[p]||'';k.placeholder=PROV[p].ph;
     const m=dlg.querySelector('#mtModel');m.value=s.models[p]||'';m.placeholder=PROV[p].def;
     dlg.querySelectorAll('[data-ok]').forEach(e=>e.textContent=s.keys[e.dataset.ok]?'Key saved':'')};
   dlg._pick=pick;
   dlg.querySelector('#mtPv').addEventListener('change',e=>{if(e.target.name==='mtP'){stash();pick(e.target.value)}});
-  const stash=()=>{const p=draft.provider;draft.keys[p]=dlg.querySelector('#mtKey').value.trim();const m=dlg.querySelector('#mtModel').value.trim();if(m)draft.models[p]=m;else delete draft.models[p]};
+  const stash=()=>{const p=draft.provider;draft.keys[p]=cleanKey(dlg.querySelector('#mtKey').value);const m=dlg.querySelector('#mtModel').value.trim();if(m)draft.models[p]=m;else delete draft.models[p]};
   dlg._stash=stash;
   dlg.querySelector('.mt-apps').onclick=e=>{const a=e.target.closest('a[data-tab]');if(!a)return;e.preventDefault();dlg.close();window.MTG&&MTG.show(a.dataset.tab)};
+  dlg.querySelector('#mtCheck').onclick=async()=>{const p=draft.provider,k=cleanKey(dlg.querySelector('#mtKey').value),out=dlg.querySelector('#mtCheckMsg'),b=dlg.querySelector('#mtCheck');
+    if(!k){out.textContent='Paste your key in the box first.';return}
+    b.disabled=true;out.textContent='Checking…';out.style.color='';
+    const r=await checkKey(p,k);b.disabled=false;out.textContent=r.msg;out.style.color=r.ok?'#1f7a3d':'#b3261e';
+    if(r.ok){dlg.querySelector('#mtKey').value=k}};
   dlg.querySelector('#mtShow').onclick=()=>{const k=dlg.querySelector('#mtKey');k.type=k.type==='password'?'text':'password'};
   dlg.querySelector('#mtForm').addEventListener('submit',e=>{if(e.submitter&&e.submitter.value==='save'){stash();settings.set(draft);const P=PROV[draft.provider];notify(draft.keys[draft.provider]?`Saved. ${P.name} is ready${P.tag==='Free'?' (free)':''}.`:'Saved.');window.dispatchEvent(new CustomEvent('mt-ai-change'))}});
   dlg.querySelector('#mtDown').onclick=()=>{const b=new Blob([JSON.stringify({app:'mtg-deck-tools',when:new Date().toISOString(),data:backupData()},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mtg-deck-tools-backup.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
