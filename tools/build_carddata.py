@@ -56,6 +56,22 @@ def get(url, tries=5):
             time.sleep(wait)
 
 
+def download_url(meta):
+    """The JSON file's link: 'download_uri', or any download field that points at a .json file."""
+    if isinstance(meta.get('download_uri'), str):
+        return meta['download_uri']
+    for k, v in meta.items():
+        if 'download' not in k:
+            continue
+        vals = v.values() if isinstance(v, dict) else (v if isinstance(v, list) else [v])
+        for x in vals:
+            if isinstance(x, dict):
+                x = x.get('uri') or x.get('url') or x.get('download_uri')
+            if isinstance(x, str) and re.search(r'\.json(\.gz)?(\?|$)', x):
+                return x
+    return None
+
+
 def img_path(uris):
     """'normal' URL -> 'a/b/<id>:<timestamp>' (enough to rebuild every size)."""
     u = (uris or {}).get('normal') or (uris or {}).get('large') or (uris or {}).get('small') or ''
@@ -102,18 +118,24 @@ def main():
             for url in ('https://api.scryfall.com/bulk-data/oracle-cards', 'https://api.scryfall.com/bulk-data'):
                 raw = json.loads(get(url))
                 items = raw.get('data') if isinstance(raw.get('data'), list) else [raw]
-                meta = next((x for x in items if x.get('type') == 'oracle_cards' and x.get('download_uri')), None)
+                meta = next((x for x in items if x.get('type') == 'oracle_cards' and download_url(x)), None)
                 if meta:
                     break
-                print('  unexpected answer from', url, json.dumps(raw)[:300], flush=True)
+                ora = next((x for x in items if x.get('type') == 'oracle_cards'), {})
+                print('  no download link in the answer from', url, '- fields:', {k: (v if not isinstance(v, str) or len(v) < 120 else v[:120]) for k, v in ora.items() if k != 'description'}, flush=True)
                 time.sleep(2)
             if meta:
                 break
             time.sleep(20)
         if not meta:
             sys.exit('Could not find the Oracle Cards file on Scryfall.')
-        print('Downloading', meta['download_uri'], f"({meta.get('size', 0) // 1_000_000} MB)", flush=True)
-        cards = json.loads(get(meta['download_uri']))
+        link = download_url(meta)
+        print('Downloading', link, f"({(meta.get('size') or 0) // 1_000_000} MB)", flush=True)
+        body = get(link)
+        if link.endswith('.gz') or body[:2] == b'\x1f\x8b':
+            import gzip
+            body = gzip.decompress(body)
+        cards = json.loads(body)
     best = {}
     for c in cards:
         if c.get('layout') in SKIP_LAYOUTS or not c.get('name'):
