@@ -29,7 +29,7 @@ check('wrong address is hidden', (await call({ jsonrpc: '2.0', id: 1, method: 'p
 const init = await call({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} });
 check('initialize', init.result && init.result.serverInfo.name === 'mtg-scryfall-online');
 const list = await call({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
-check('tools/list', list.result.tools.length === 4);
+check('tools/list', list.result.tools.length === 5);
 const want = JSON.parse(process.env.TEST_NAMES || '["Sol Ring","Lightning Bolt","Delver of Secrets // Insectile Aberration","Insectile Aberration","Lim-Dûl’s Vault","Lim-Dul\'s Vault","Arcane Signet","Not A Real Card Name"]');
 const deck = JSON.parse((await tool('deck_lookup', { names: want })).content[0].text);
 check('deck_lookup finds real cards', deck.cards.length >= want.length - 1, deck.cards.map(c => c.name + ' $' + c.usd).join('; '));

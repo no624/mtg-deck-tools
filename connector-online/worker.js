@@ -104,6 +104,67 @@ async function picture(card, size, back) {
   return { data: toBase64(await res.arrayBuffer()), mimeType: /png/.test(res.headers.get('content-type') || '') || /\.png(\?|$)/.test(url) ? 'image/png' : 'image/jpeg' };
 }
 
+/* ---------- deck links (Playgroup, Archidekt, Moxfield) ---------- */
+const BROWSER = { 'User-Agent': 'Mozilla/5.0 (compatible; MTGDeckTools/' + VERSION + '; +https://github.com/no624/mtg-deck-tools)', 'Accept': 'application/json, text/html;q=0.9' };
+function deckSource(link) {
+  let u; try { u = new URL(String(link || '').trim()) } catch (e) { return null }
+  const inner = u.searchParams.get('url'); if (inner && /playgroup\.gg$/i.test(u.hostname)) { const s = deckSource(inner); if (s) return s }
+  const h = u.hostname.replace(/^www\./i, '').toLowerCase();
+  let m;
+  if (h === 'archidekt.com' && (m = u.pathname.match(/\/decks\/(\d+)/))) return { site: 'archidekt', id: m[1] };
+  if (h === 'moxfield.com' && (m = u.pathname.match(/\/decks\/([A-Za-z0-9_-]+)/))) return { site: 'moxfield', id: m[1] };
+  if (h === 'playgroup.gg' && /\/decks\/\d+/.test(u.pathname)) return { site: 'playgroup', url: u.origin + u.pathname.replace(/\/cards\/?$/, '') };
+  return null;
+}
+async function getJSON(url, who) {
+  const res = await fetch(url, { headers: BROWSER });
+  if (res.status === 404) throw new Error('That ' + who + ' deck wasn’t found. Check the link, and that the deck is public.');
+  if (res.status === 401 || res.status === 403) throw new Error(who + ' didn’t allow the deck to be read (it may be private, or ' + who + ' blocked the request). Use ' + who + '’s Export → Copy as text and paste the list instead.');
+  if (!res.ok) throw new Error(who + ' answered with status ' + res.status + '. Try again in a minute, or paste the list instead.');
+  return res.json();
+}
+async function fromArchidekt(id) {
+  const d = await getJSON('https://archidekt.com/api/decks/' + id + '/', 'Archidekt');
+  const out = new Set((d.categories || []).filter(c => c.includedInDeck === false).map(c => c.name));
+  const cards = [], commanders = [];
+  for (const c of d.cards || []) {
+    const name = c.card && c.card.oracleCard && c.card.oracleCard.name || c.card && c.card.name; if (!name) continue;
+    const cats = c.categories || [];
+    if (cats.length && cats.every(x => out.has(x))) continue;
+    if (cats.includes('Commander')) commanders.push(name);
+    cards.push({ name, qty: c.quantity || 1 });
+  }
+  return { name: d.name || 'Archidekt deck', source: 'https://archidekt.com/decks/' + id, commanders, cards };
+}
+async function fromMoxfield(id) {
+  const d = await getJSON('https://api2.moxfield.com/v3/decks/all/' + id, 'Moxfield');
+  const B = d.boards || {}, cards = [], commanders = [];
+  const take = (board, isCmd) => { for (const c of Object.values((B[board] || {}).cards || {})) { const n = c.card && c.card.name; if (!n) continue; cards.push({ name: n, qty: c.quantity || 1 }); if (isCmd) commanders.push(n) } };
+  take('commanders', true); take('companions', false); take('mainboard', false);
+  return { name: d.name || 'Moxfield deck', source: 'https://moxfield.com/decks/' + id, commanders, cards };
+}
+async function fromPlaygroup(url) {
+  const res = await fetch(url, { headers: { ...BROWSER, Accept: 'text/html' } });
+  if (!res.ok) throw new Error('Playgroup answered with status ' + res.status + '. Check the link, or paste the list instead.');
+  const html = await res.text();
+  const m = html.match(/https?:(?:\/\/|%2F%2F)(?:www\.)?(archidekt\.com(?:\/|%2F)decks(?:\/|%2F)\d+|moxfield\.com(?:\/|%2F)decks(?:\/|%2F)[A-Za-z0-9_-]+)/i);
+  if (!m) throw new Error('This Playgroup deck isn’t linked to Archidekt or Moxfield, so its full list can’t be read from the link. On Playgroup, open the deck’s card list, or paste the list instead.');
+  const src = deckSource(decodeURIComponent(m[0]));
+  const deck = src.site === 'archidekt' ? await fromArchidekt(src.id) : await fromMoxfield(src.id);
+  const t = html.match(/<title>([^<]*)<\/title>/i);
+  return { ...deck, via: 'Playgroup', playgroup: url, name: deck.name || (t && t[1].trim()) };
+}
+async function deckFromLink(link) {
+  const src = deckSource(link);
+  if (!src) throw new Error('That doesn’t look like a Playgroup, Archidekt or Moxfield deck link.');
+  const d = src.site === 'archidekt' ? await fromArchidekt(src.id) : src.site === 'moxfield' ? await fromMoxfield(src.id) : await fromPlaygroup(src.url);
+  if (!d.cards.length) throw new Error('That deck has no cards, or it couldn’t be read.');
+  const cmd = new Set(d.commanders);
+  d.text = (d.commanders.length ? 'Commander\n' + d.commanders.map(n => '1 ' + n).join('\n') + '\n\nDeck\n' : '') + d.cards.filter(c => !cmd.has(c.name)).map(c => c.qty + ' ' + c.name).join('\n');
+  d.count = d.cards.reduce((a, c) => a + c.qty, 0);
+  return d;
+}
+
 /* ---------- tools ---------- */
 const RO = { readOnlyHint: true, openWorldHint: true };
 const TOOLS = [
@@ -122,6 +183,10 @@ const TOOLS = [
   { name: 'deck_lookup', title: 'Look up a decklist',
     description: 'Look up many cards at once (up to 250 names, e.g. a whole decklist). Returns details for each card, a list of names that were not found (likely misspellings), and "later": names to send again in another call.',
     inputSchema: { type: 'object', properties: { names: { type: 'array', items: { type: 'string' }, maxItems: 250 } }, required: ['names'] },
+    annotations: RO },
+  { name: 'deck_from_link', title: 'Import a deck from a link',
+    description: 'Read a public decklist from a Playgroup, Archidekt or Moxfield deck link (Playgroup decks are followed to the Archidekt or Moxfield list they come from). Returns the deck name, commanders, cards with quantities, and the list as plain text.',
+    inputSchema: { type: 'object', properties: { url: { type: 'string', description: 'The deck link' } }, required: ['url'] },
     annotations: RO }
 ];
 const brief = c => ({ name: c.name, mana_cost: c.mana_cost, type_line: c.type_line, cmc: c.cmc, usd: c.prices.usd, commander_legality: c.commander_legality, game_changer: c.game_changer, oracle_text: c.oracle_text, color_identity: c.color_identity, scryfall_uri: c.scryfall_uri });
@@ -162,6 +227,7 @@ async function runTool(name, args) {
     }
     return { content: [text({ cards, not_found: notFound, later })] };
   }
+  if (name === 'deck_from_link') return { content: [text(await deckFromLink(args.url))] };
   throw new Error('Unknown tool: ' + name);
 }
 
