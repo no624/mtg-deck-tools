@@ -78,14 +78,17 @@ async function callAnthropic(key,model,messages,opts){
   });
   return{text,truncated:stop==='max_tokens'};
 }
-let geminiNoThoughts={};
+let geminiNoThoughts={},geminiNoLevel={};
 async function callGemini(key,model,messages,opts){
   const body={contents:messages.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:String(m.content)}]})),generationConfig:{maxOutputTokens:16000}};
   /* Ask for thought summaries as they happen: they keep data flowing while the model thinks, so phones don't drop a silent connection. Hidden from the answer. */
   if(!geminiNoThoughts[model])body.generationConfig.thinkingConfig={includeThoughts:true};
+  /* quick and everyday jobs (game simulations, short checks) think less, so they finish much sooner; the deep jobs keep full thinking */
+  if(body.generationConfig.thinkingConfig&&!geminiNoLevel[model]&&(opts.modelTier==='quick'||opts.modelTier==='default'))body.generationConfig.thinkingConfig.thinkingLevel='low';
   const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':streamGenerateContent?alt=sse',{method:'POST',signal:opts.signal,headers:{'content-type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
   if(!res.ok){
     if((res.status===400||res.status===429)&&body.generationConfig.thinkingConfig){let m='';try{m=JSON.stringify(await res.clone().json())}catch(e){}
+      if(res.status===400&&body.generationConfig.thinkingConfig.thinkingLevel&&/think|level/i.test(m)){geminiNoLevel[model]=true;return callGemini(key,model,messages,opts)}
       if(/think/i.test(m)||(res.status===429&&/limit:\s*0\b|"quotaValue"\s*:\s*"0"/i.test(m))){geminiNoThoughts[model]=true;return callGemini(key,model,messages,opts)}}
     throw await failFrom(res,'gemini')}
   let text='',stop=null;

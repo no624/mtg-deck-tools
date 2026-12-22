@@ -104,6 +104,9 @@ body{display:flex;flex-direction:column;background:var(--nbg);color:var(--nink);
 #app-forge .impf{display:grid;gap:6px;font-weight:700;font-size:15px}
 #app-forge .impf select,#app-forge .impf input{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;font:inherit;font-size:16px;font-weight:400}
 #app-forge .imperr{color:var(--R);font-weight:600;margin:0}#app-forge .imperr:empty{display:none}
+#app-forge #rpBanner{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;max-width:min(560px,calc(100vw - 32px));background:#1d1730;color:#f1ecfa;border:1px solid #d9a93b;border-radius:999px;padding:10px 18px;font-size:15px;box-shadow:0 6px 24px rgba(0,0,0,.4)}#app-forge #rpBanner[hidden]{display:none}
+#app-forge .implink{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}#app-forge .implink .impgo{min-height:46px}#app-forge #impLinkMsg:empty{display:none}#app-forge #impLinkMsg.ok{color:var(--G,#1f7a3d);font-weight:600}#app-forge #impLinkMsg.bad{color:var(--R);font-weight:600}#app-forge .impor{text-align:center;font-size:14px;margin:2px 0 -4px}#app-forge #impLinkBox[hidden]{display:none}
+@media(max-width:560px){#app-forge .implink{grid-template-columns:1fr}}
 #app-forge .impgo{min-height:48px;border-radius:12px;border:0;background:var(--mat);color:var(--matink);padding:0 22px;font:inherit;font-weight:700;cursor:pointer}
 #app-forge .impgo:disabled{opacity:.6}
 #app-forge .impno{min-height:48px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:0 18px;font:inherit;font-weight:700;cursor:pointer}
@@ -628,6 +631,11 @@ body{display:flex;flex-direction:column;background:var(--nbg);color:var(--nink);
 <div class="toast" id="toast" role="status"></div>
 <dialog id="impDlg" class="imp" aria-labelledby="impTitle"><form method="dialog">
   <h2 id="impTitle">Import a deck</h2>
+  <div id="impLinkBox">
+  <div class="implink"><label class="impf">Deck link<input id="impLink" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Playgroup, Archidekt or Moxfield link"></label><button type="button" id="impLinkGo" class="impgo">Get deck</button></div>
+  <p id="impLinkMsg" class="impl" role="status" aria-live="polite"></p>
+  <p class="impl impor">or paste a list</p>
+  </div>
   <p class="impl">Paste a decklist, or upload a file exported from Moxfield, Archidekt, MTGO, Arena or another deck site. Put the commander on the first line or under a “Commander” heading.</p>
   <textarea id="impText" spellcheck="false" aria-label="Decklist" placeholder="1 Lathliss, Dragon Queen
 1 Sol Ring
@@ -791,7 +799,8 @@ How to work:
 - Use only real, existing Magic cards, spelled with their exact English Oracle names. Never invent cards.
 - Obey the format: Commander = exactly 100 cards counting the commander, singleton except basic lands, every card inside the commander's color identity. Standard/Pioneer/Modern/Legacy/Pauper = at least 60 main-deck cards, max 4 copies of a card except basic lands, only cards legal in that format (Pauper = commons only). Casual 60-card = 60 cards, any cards. Make the counts add up exactly.
 - If the player's request is missing something that changes the build a lot (format, colors or theme, budget, power level) and they have not answered it yet, ask up to 3 short questions and return "deck": null. Do not ask about things they already told you. Once you know enough, build a complete deck.
-- When you change a deck, return the FULL updated deck. Keep every card the player marked as kept. Never add back a card they cut unless they ask. Replace cut cards so the count stays right.
+- When you change a deck, return the FULL updated deck. Keep every card the player marked as kept. Never add back a card they cut unless they ask. Replace every cut card so the count stays exactly right, and choose the BEST replacement each time: the strongest card that does the same job as the cut card (ramp, card draw, removal, protection, win condition and so on) or fixes a weakness in the deck, fits the strategy, budget and bracket, is legal and inside the commander's color identity, and isn't already in the deck. Prefer proven staples for this commander over filler, and say briefly why each replacement is better.
+- Only use real, exactly spelled Magic card names. The app checks every deck against Scryfall and sends back any problems for you to fix.
 - Respect the budget as best you know card prices; call out any card that is likely expensive.
 - For Commander decks, follow the official Commander Brackets below. If the player picked a bracket, stay inside its limits (count Game Changers and fast-mana Game Changers carefully, and avoid two-card combos, extra-turn cards and mass land denial where they are not allowed). After building, say which bracket the deck fits. Warn when a requested card would push the deck into a higher bracket.
 Commander Brackets (official beta rules, updated December 14, 2026):
@@ -839,9 +848,18 @@ function parse(t){
 }
 function cleanDeck(d){
   if(!d||!Array.isArray(d.cards))return null;
-  const kept=new Set((st.deck?.cards||[]).filter(c=>c.lock).map(c=>c.name.toLowerCase()));
+  const kept=new Set([...(st.deck?.cards||[]).filter(c=>c.lock).map(c=>c.name.toLowerCase()),...(st.lastKept||[]).map(n=>String(n).toLowerCase())]);
   const cards=d.cards.filter(c=>c&&c.name).map(c=>({name:String(c.name),qty:Math.max(1,parseInt(c.qty)||1),type:TYPES.includes(c.type)?c.type:'Other',cmc:Math.max(0,parseInt(c.cmc)||0),role:String(c.role||''),cost:String(c.cost||'').match(/\{[^{}]{1,5}\}/g)?.join('')||'',line:String(c.line||c.type||''),text:String(c.text||'').slice(0,140),pt:String(c.pt||'').slice(0,8),lock:kept.has(String(c.name).toLowerCase())}));
   return{name:String(d.name||'Untitled deck'),format:String(d.format||''),commander:d.commander?String(d.commander):null,colors:String(d.colors||'').toUpperCase().replace(/[^WUBRGC]/g,''),strategy:String(d.strategy||''),cards};
+}
+
+/* ---------- automatic replacement of cut cards (waits a moment so several cuts go together) ---------- */
+let pendingCuts=[],cutTimer=null;
+function scheduleReplace(){clearTimeout(cutTimer);cutTimer=setTimeout(runReplace,1200)}
+function runReplace(){
+  if(busy){cutTimer=setTimeout(runReplace,1500);return}
+  const items=pendingCuts.filter((x,i,a)=>a.findIndex(y=>y.name===x.name)===i);pendingCuts=[];if(!items.length||!st.deck)return;
+  replaceCuts(items);
 }
 
 /* ---------- sending ---------- */
@@ -849,7 +867,8 @@ async function send(text){
   text=text.trim();
   if(!text||busy)return;
   if(!sample){addErr('The AI connection isn’t available in this view. Open the page on claude.ai while signed in and try again.');return}
-  st.messages.push({role:'user',text});
+  st.messages.push({role:'user',text});/*LEGAL1*/
+  st.lastKept=(st.deck?.cards||[]).filter(c=>c.lock).map(c=>c.name);
   st.suggestions=[];
   $('#input').value='';autosize();
   renderLog();renderSugg();
@@ -873,6 +892,7 @@ async function send(text){
       if(nd){st.deck=nd;flash()}
       st.messages.push({role:'ai',text:out.reply});
       st.suggestions=Array.isArray(out.suggestions)?out.suggestions.slice(0,4).map(String):[];
+      if(nd&&typeof guardDeck==='function'){renderLog();try{await guardDeck(th)}catch(e){if(e&&e.name==='AbortError')throw e}}
       if(res.truncated)st.messages.push({role:'sys',text:'That answer was cut short. Ask me to “finish the list” if cards look missing.'});
     }
     st.updated=Date.now();
@@ -1027,8 +1047,8 @@ $('#deckPane').addEventListener('click',async e=>{
   const k=e.target.closest('.keep'),c=e.target.closest('.cut');
   if(k){const card=st.deck.cards[+k.dataset.i];card.lock=!card.lock;persist();renderDeck();toast(card.lock?`Keeping ${card.name}`:`${card.name} is no longer kept`);return}
   if(c){const card=st.deck.cards.splice(+c.dataset.i,1)[0];if(!st.removed.includes(card.name))st.removed.push(card.name);persist();renderDeck();
-    st.suggestions=[`Replace the cards I cut`,...st.suggestions.filter(s=>!/replace the cards/i.test(s))].slice(0,4);renderSugg();
-    toast(`Cut ${card.name}. Tap “Replace the cards I cut” when ready.`);return}
+    pendingCuts.push({name:card.name,idx:+c.dataset.i,type:card.type,role:card.role,cmc:card.cmc});scheduleReplace();
+    toast(`Cut ${card.name}. Finding the best replacement…`);return}
   if(e.target.id==='copyBtn'){
     const d=st.deck,cmd=d.cards.filter(c=>c.type==='Commander');
     const rest=d.cards.filter(c=>c.type!=='Commander');
@@ -1148,7 +1168,7 @@ function impRefresh(){
   if(prev!==undefined&&[...sel.options].some(o=>o.value===prev)&&prev)sel.value=prev;
   $('#impInfo').textContent=`Found ${n} cards (${all.length} different).`;
 }
-function openImport(){$('#impText').value='';$('#impName').value='';$('#impErr').textContent='';impRefresh();$('#impDlg').showModal();setTimeout(()=>$('#impText').focus(),50)}
+function openImport(){$('#impLinkBox').hidden=!window.mtDeckFromLink;$('#impLink').value='';setLinkMsg('');$('#impText').value='';$('#impName').value='';$('#impErr').textContent='';impRefresh();$('#impDlg').showModal();setTimeout(()=>$('#impText').focus(),50)}
 async function doImport(){
   const p=parseDeck($('#impText').value),all=[...p.commanders,...p.cards];
   if(!all.length){$('#impErr').textContent='Paste a decklist or upload a file first.';return}
@@ -1180,6 +1200,31 @@ $('#impFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!
 $('#impGo').addEventListener('click',doImport);
 $('#impDlg').addEventListener('click',e=>{if(e.target===$('#impDlg'))$('#impDlg').close()});
 
+
+/* deck links: Playgroup, Archidekt, Moxfield (read by the MTG Scryfall Online connector) */
+const LINK_RE=/^https?:\/\/(www\.)?(playgroup\.gg|archidekt\.com|moxfield\.com)\/\S+$/i;
+function setLinkMsg(t,cls){const m=$('#impLinkMsg');m.textContent=t;m.className='impl'+(cls?' '+cls:'')}
+async function getFromLink(){
+  const url=$('#impLink').value.trim();
+  if(!url){setLinkMsg('Paste a deck link first.','bad');return}
+  if(!LINK_RE.test(url)){setLinkMsg('That doesn’t look like a Playgroup, Archidekt or Moxfield deck link.','bad');return}
+  if(!window.mtDeckFromLink){setLinkMsg('Deck links work in the Claude version of MTG Deck Tools. Paste the list instead.','bad');return}
+  const b=$('#impLinkGo');b.disabled=true;b.textContent='Getting deck…';setLinkMsg('Reading the deck…');
+  try{
+    const d=await window.mtDeckFromLink(url);
+    $('#impText').value=d.text||'';impRefresh();
+    if(!$('#impName').value.trim()&&d.name)$('#impName').value=d.name;
+    const cmd=(d.commanders||[]).join(' + ');if(cmd&&[...$('#impCmd').options].some(o=>o.value===cmd))$('#impCmd').value=cmd;
+    const from=/moxfield/.test(d.source||'')?'Moxfield':'Archidekt';
+    setLinkMsg(`Got “${d.name}”: ${d.count} cards from ${from}${d.via?' (through '+d.via+')':''}. Check the commander and name, then press Import deck.`,'ok');
+    $('#impErr').textContent='';
+  }catch(e){setLinkMsg((e&&e.message)||'The deck couldn’t be read. Paste the list instead.','bad')}
+  finally{b.disabled=false;b.textContent='Get deck'}
+}
+$('#impLinkGo').addEventListener('click',getFromLink);
+$('#impLink').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();getFromLink()}});
+$('#impText').addEventListener('paste',e=>{const t=(e.clipboardData&&e.clipboardData.getData('text')||'').trim();
+  if(window.mtDeckFromLink&&LINK_RE.test(t)&&!$('#impText').value.trim()){e.preventDefault();$('#impLink').value=t;getFromLink()}});
 /* ---------- search the cards in this deck ---------- */
 let deckQuery='';
 function cardHay(c){
@@ -1292,6 +1337,218 @@ $('#dkPlay').addEventListener('click',()=>playtestPicked([...picked]));
 $('#dkDlg').addEventListener('click',e=>{if(e.target===$('#dkDlg'))$('#dkDlg').close();else if(openMenu&&!e.target.closest('.dkm,.dkpop')){openMenu=null;paintDecks()}});
 MTG.on('openDecks',m=>{setTab('deck');openDecks(m==='playtest'?'playtest':'analyze')});
 
+/* ---------- legality guard: every deck the AI returns is checked against real card data,
+   problems are sent back to the AI to fix with the best replacements, and anything left is fixed here ---------- */
+const LG_BASIC=/^(snow-covered )?(plains|island|swamp|mountain|forest|wastes)$/i;
+const LG_BASIC_OF={W:'Plains',U:'Island',B:'Swamp',R:'Mountain',G:'Forest'};
+const LG_GC=["Ancient Tomb", "Chrome Mox", "Gaea's Cradle", "Gemstone Caverns", "Grim Monolith", "Lion's Eye Diamond", "Mana Vault", "Mishra's Workshop", "Mox Amber", "Mox Diamond", "Mox Opal", "Serra's Sanctum", "Aura Shards", "Braids, Cabal Minion", "Cyclonic Rift", "Drannith Magistrate", "Farewell", "Fierce Guardianship", "Force of Will", "Glacial Chasm", "Grand Arbiter Augustin IV", "Humility", "Narset, Parter of Veils", "Notion Thief", "Opposition Agent", "Orcish Bowmasters", "Teferi's Protection", "Tergrid, God of Fright", "The Tabernacle at Pendrell Vale", "Crop Rotation", "Demonic Consultation", "Demonic Tutor", "Enlightened Tutor", "Entomb", "Gamble", "Gifts Ungiven", "Imperial Seal", "Intuition", "Mystical Tutor", "Natural Order", "Survival of the Fittest", "Tainted Pact", "Vampiric Tutor", "Worldly Tutor", "Bolas's Citadel", "Field of the Dead", "Griselbrand", "Jeska's Will", "Mana Drain", "Necropotence", "Rhystic Study", "Seedborn Muse", "Smothering Tithe", "Sylvan Primordial", "The One Ring", "Ad Nauseam", "Displacer Kitten", "Thassa's Oracle", "Underworld Breach"],LG_FAST=["Ancient Tomb", "Chrome Mox", "Gaea's Cradle", "Gemstone Caverns", "Grim Monolith", "Lion's Eye Diamond", "Mana Vault", "Mishra's Workshop", "Mox Amber", "Mox Diamond", "Mox Opal", "Serra's Sanctum"],LG_RETIRED=["Biorhythm", "Coalition Victory", "Consecrated Sphinx", "Panoptic Mirror", "Expropriate", "Jin-Gitaxias, Core Augur", "Sway of the Stars", "Vorinclex, Voice of Hunger", "Food Chain", "Deflecting Swat", "Urza, Lord High Artificer", "Yuriko, the Tiger's Shadow", "Kinnan, Bonder Prodigy", "Winota, Joiner of Forces", "Trouble in Pairs", "Trinisphere"];
+const lgN=n=>String(n||'').toLowerCase().replace(/[’‘`]/g,"'").split(' // ')[0].trim();
+const LG_GCS=new Set(LG_GC.map(lgN)),LG_FASTS=new Set(LG_FAST.map(lgN)),LG_RET=new Set(LG_RETIRED.map(lgN));
+function lgCopyLimit(info,isCmdFmt){
+  const t=String(info&&info.text||'');
+  if(/a deck can have any number of cards named/i.test(t))return Infinity;
+  const m=t.match(/a deck can have up to (\w+) cards named/i);
+  if(m){const w={two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10}[m[1].toLowerCase()]||parseInt(m[1]);if(w)return w}
+  return isCmdFmt?1:4;
+}
+function lgBracket(){
+  const first=(st.messages||[]).find(m=>m.role==='user'&&/Commander Bracket:\s*\d/i.test(m.text));
+  const m=first&&first.text.match(/Commander Bracket:\s*(\d)/i);return m?+m[1]:null;
+}
+async function lgLoad(d){
+  if(!window.Scry||!Scry.get)return false;
+  try{await Promise.race([Scry.get(d.cards.map(c=>c.name)),new Promise(r=>setTimeout(r,15000))])}catch(e){}
+  return true;
+}
+/* Returns {list: human-readable problems, fix: what the fallback should do} */
+function lgProblems(d){
+  const out=[],fix={remove:new Set(),trim:{}};
+  if(!d||!d.cards||!d.cards.length)return{list:out,fix};
+  const I=n=>window.Scry&&Scry.info?Scry.info(n):null;
+  const isCmdFmt=/commander|edh/i.test(d.format||'')||!!d.commander;
+  const cmdNames=(d.commander?String(d.commander).split(/\s*\+\s*/):[]).filter(Boolean);
+  const cmdInfo=cmdNames.map(I);
+  const known=cmdInfo.every(Boolean);
+  const ci=new Set(cmdInfo.flatMap(i=>i?[...(i.ci||'')]:[]));
+  const total=d.cards.reduce((a,c)=>a+c.qty,0);
+  const removed=new Set((st.removed||[]).map(lgN));
+  const kept=(st.lastKept||[]);
+  const cmdSet=new Set(cmdNames.map(lgN));
+  // commander itself
+  if(isCmdFmt&&cmdNames.length){
+    cmdInfo.forEach((i,k)=>{if(!i)return;
+      const ok=/legendary/i.test(i.type)&&/creature/i.test(i.type)||/can be your commander/i.test(i.text||'')||/background/i.test(i.type);
+      if(!ok)out.push(`${cmdNames[k]} can’t be a commander (it isn’t a legendary creature)`);
+      if(i.leg==='banned')out.push(`${cmdNames[k]} is banned as a commander`);});
+    cmdNames.forEach(n=>{if(!d.cards.some(c=>lgN(c.name)===lgN(n)))out.push(`the commander ${n} is missing from the card list`)});
+  }
+  // counts
+  if(isCmdFmt){if(total!==100)out.push(`the deck has ${total} cards; Commander needs exactly 100 including the commander (${total<100?'add '+(100-total):'remove '+(total-100)})`)}
+  else if(!/casual/i.test(d.format||'')&&total<60)out.push(`the deck has ${total} cards; it needs at least 60 (add ${60-total})`);
+  const isPauper=/pauper/i.test(d.format||'');
+  for(const c of d.cards){
+    const i=I(c.name),k=lgN(c.name),basic=LG_BASIC.test(c.name);
+    if(!i){if(window.Scry&&Scry.missing&&Scry.missing(c.name)){out.push(`“${c.name}” isn’t a real card name (check the spelling or pick a real card)`);fix.remove.add(k)}continue}
+    if(removed.has(k)&&!cmdSet.has(k)){out.push(`${c.name} was cut by the player and must stay out`);fix.remove.add(k)}
+    if(isCmdFmt){
+      if(i.leg&&i.leg!=='legal'&&!cmdSet.has(k)){out.push(`${c.name} is ${String(i.leg).replace('_',' ')} in Commander`);fix.remove.add(k)}
+      if(known&&!cmdSet.has(k)&&[...(i.ci||'')].some(x=>!ci.has(x))){out.push(`${c.name} is outside the commander’s colors (${[...ci].join('')||'colorless'})`);fix.remove.add(k)}
+    }
+    if(isPauper&&i.rarity&&i.rarity!=='common'){out.push(`${c.name} isn’t a common (Pauper)`);fix.remove.add(k)}
+    if(!basic){const lim=lgCopyLimit(i,isCmdFmt);if(c.qty>lim){out.push(`${c.name} appears ${c.qty} times (max ${lim})`);fix.trim[k]=lim}}
+  }
+  // duplicates written as separate lines
+  const seen={};for(const c of d.cards){const k=lgN(c.name);if(LG_BASIC.test(c.name))continue;seen[k]=(seen[k]||0)+c.qty}
+  for(const [k,n] of Object.entries(seen)){const c=d.cards.find(x=>lgN(x.name)===k),lim=lgCopyLimit(I(c.name),isCmdFmt);if(n>lim&&!fix.trim[k]){out.push(`${c.name} is listed ${n} times (max ${lim})`);fix.trim[k]=lim}}
+  // kept cards must stay
+  const now=new Set(d.cards.map(c=>lgN(c.name)));
+  kept.forEach(n=>{if(!now.has(lgN(n)))out.push(`${n} was marked KEEP by the player and must stay in the deck`)});
+  // bracket limits (Game Changers)
+  const b=isCmdFmt?lgBracket():null;
+  if(b){
+    const gcs=d.cards.filter(c=>{const k=lgN(c.name);return LG_GCS.has(k)&&!LG_RET.has(k)}).map(c=>c.name);
+    const fast=gcs.filter(n=>LG_FASTS.has(lgN(n)));
+    const maxGC=b<=2?0:b===3?3:b===4?6:Infinity,maxFast=b<=3?0:b===4?3:Infinity;
+    const keptS=new Set(kept.map(lgN));
+    if(gcs.length>maxGC){out.push(`bracket ${b} allows ${maxGC} Game Changers but the deck has ${gcs.length} (${gcs.join(', ')})`);
+      const order=[...fast,...gcs.filter(n=>!LG_FASTS.has(lgN(n)))].filter(n=>!keptS.has(lgN(n))&&!cmdSet.has(lgN(n)));order.slice(0,gcs.length-maxGC).forEach(n=>fix.remove.add(lgN(n)))}
+    if(fast.length>maxFast){out.push(`bracket ${b} allows ${maxFast} fast-mana Game Changers but the deck has ${fast.length} (${fast.join(', ')})`);
+      fast.filter(n=>!keptS.has(lgN(n))).slice(0,fast.length-maxFast).forEach(n=>fix.remove.add(lgN(n)))}
+  }
+  return{list:[...new Set(out)],fix,isCmdFmt,ci,total,cmdSet};
+}
+/* Last resort: fix it ourselves so the deck is always legal */
+function lgForceFix(d,p){
+  const notes=[];let cards=d.cards.map(c=>({...c}));
+  const rm=cards.filter(c=>p.fix.remove.has(lgN(c.name))&&!p.cmdSet.has(lgN(c.name)));
+  if(rm.length){notes.push('removed '+rm.map(c=>c.name).join(', '));cards=cards.filter(c=>!rm.includes(c))}
+  // merge duplicate lines, then trim to the copy limit
+  const m={};const merged=[];for(const c of cards){const k=lgN(c.name);if(m[k]){m[k].qty+=c.qty}else{m[k]=c;merged.push(c)}}cards=merged;
+  for(const c of cards){const k=lgN(c.name);if(p.fix.trim[k]&&c.qty>p.fix.trim[k]){notes.push(`cut ${c.name} to ${p.fix.trim[k]}`);c.qty=p.fix.trim[k]}}
+  if(p.isCmdFmt){
+    let total=cards.reduce((a,c)=>a+c.qty,0);
+    const colors=[...p.ci].filter(x=>LG_BASIC_OF[x]);
+    if(total<100){
+      const need=100-total,add={};
+      for(let i=0;i<need;i++){const nm=colors.length?LG_BASIC_OF[colors[i%colors.length]]:'Wastes';add[nm]=(add[nm]||0)+1}
+      for(const [nm,q] of Object.entries(add)){const ex=cards.find(c=>c.name===nm);if(ex)ex.qty+=q;else cards.push({name:nm,qty:q,type:'Land',cmc:0,role:'Land',cost:'',line:'Basic Land'})}
+      notes.push(`added ${need} basic land${need===1?'':'s'} to reach 100 (ask me to swap them for better cards)`);
+    }else if(total>100){
+      let extra=total-100;const cutList=[];
+      const order=[...cards].filter(c=>!c.lock&&!p.cmdSet.has(lgN(c.name))).sort((a,b)=>(LG_BASIC.test(b.name)-LG_BASIC.test(a.name))||b.cmc-a.cmc);
+      for(const c of order){if(!extra)break;const take=Math.min(extra,LG_BASIC.test(c.name)?Math.max(0,c.qty-1):c.qty);if(!take)continue;c.qty-=take;extra-=take;cutList.push(c.name)}
+      cards=cards.filter(c=>c.qty>0);notes.push(`trimmed ${cutList.join(', ')} to get down to 100`);
+    }
+  }
+  return{deck:{...d,cards},notes};
+}
+async function guardDeck(th){
+  const say=t=>{const el=document.getElementById('thTxt');if(el)el.textContent=t};
+  if(!st.deck)return;
+  say('Checking the deck is legal…');
+  if(!await lgLoad(st.deck))return;
+  let p=lgProblems(st.deck);const fixedAll=[];
+  for(let round=0;round<2&&p.list.length;round++){
+    say(`Fixing ${p.list.length} problem${p.list.length===1?'':'s'} with the best replacements…`);
+    fixedAll.push(...p.list);
+    const req=`AUTOMATIC LEGALITY CHECK (from the app, not the player). The deck you just returned has these problems:
+- ${p.list.join('\n- ')}
+Fix ONLY these problems and keep everything else the same. For every card you remove, add the BEST replacement for this deck: the strongest card that does the same job (ramp, card draw, removal, protection, win condition and so on), is legal in the format, is inside the commander's color identity, fits the strategy, the budget and the chosen bracket, is not already in the deck and is not on the CUT list. Prefer proven staples for this commander over filler. Keep every KEEP card. Make the total exactly right. Return the FULL deck in the usual JSON, with a one-sentence "reply" saying what you swapped.`;
+    let out=null;
+    try{const res=await sample(buildInput(req),{modelTier:'complex',cache:false,signal:ctrl&&ctrl.signal});out=parse(res.text||'')}catch(e){if(e&&e.name==='AbortError')throw e;break}
+    const nd=out&&cleanDeck(out.deck);if(!nd)break;
+    st.deck=nd;await lgLoad(nd);p=lgProblems(nd);
+    if(out.reply)st.messages.push({role:'sys',text:'Legality check: '+out.reply});
+  }
+  if(p.list.length){
+    const r=lgForceFix(st.deck,p);st.deck=r.deck;
+    if(r.notes.length)st.messages.push({role:'sys',text:'To keep the deck legal I '+r.notes.join('; ')+'.'});
+  }else if(fixedAll.length&&!st.messages.some((m,i)=>i===st.messages.length-1&&m.role==='sys')){
+    st.messages.push({role:'sys',text:'Legality check: fixed '+fixedAll.length+' problem'+(fixedAll.length===1?'':'s')+' automatically.'});
+  }
+}
+/* ---------- cut → replaced in place: the AI picks the best replacement, the app checks it is legal,
+   and it goes into the same spot in the deck. No chat message. ---------- */
+let replacing=false;
+function rpCtx(){
+  const first=(st.messages||[]).find(m=>m.role==='user')||{text:''};
+  const budget=(first.text.match(/Budget:\s*([^.]+)/i)||[])[1]||'';
+  return{bracket:lgBracket(),budget};
+}
+function rpProblem(name,d,cut){
+  const I=n=>Scry.info(n);const i=I(name),k=lgN(name);
+  if(!name)return'no card was given';
+  if(!i)return Scry.missing&&Scry.missing(name)?'it is not a real card name':null;
+  const isCmd=/commander|edh/i.test(d.format||'')||!!d.commander;
+  const cmdNames=(d.commander?String(d.commander).split(/\s*\+\s*/):[]);
+  const ci=new Set(cmdNames.map(I).flatMap(x=>x?[...(x.ci||'')]:[]));
+  if(isCmd&&i.leg&&i.leg!=='legal')return`it is ${String(i.leg).replace('_',' ')} in Commander`;
+  if(isCmd&&cmdNames.length&&cmdNames.every(I)&&[...(i.ci||'')].some(x=>!ci.has(x)))return`it is outside the commander’s colors`;
+  if(!LG_BASIC.test(name)&&d.cards.some(c=>lgN(c.name)===k))return'it is already in the deck';
+  if((st.removed||[]).map(lgN).includes(k))return'the player cut it';
+  const b=isCmd?lgBracket():null;
+  if(b&&LG_GCS.has(k)&&!LG_RET.has(k)){
+    const gcs=d.cards.filter(c=>LG_GCS.has(lgN(c.name))&&!LG_RET.has(lgN(c.name))).length;
+    const max=b<=2?0:b===3?3:b===4?6:Infinity;if(gcs+1>max)return`it is a Game Changer and bracket ${b} allows only ${max}`;
+    if(LG_FASTS.has(k)){const f=d.cards.filter(c=>LG_FASTS.has(lgN(c.name))).length,mf=b<=3?0:b===4?3:Infinity;if(f+1>mf)return`it is fast mana and bracket ${b} doesn’t allow more`}
+  }
+  return null;
+}
+async function replaceCuts(items){
+  const d=st.deck;if(!d||!items.length)return;
+  if(!sample){toast('Switch on an AI in Menu to replace cards automatically.');return}
+  replacing=true;busy=true;$('#sendBtn').disabled=true;
+  let banner=R.querySelector('#rpBanner');if(!banner){banner=document.createElement('div');banner.id='rpBanner';banner.setAttribute('role','status');R.appendChild(banner)}
+  banner.hidden=false;banner.textContent=`Finding the best replacement${items.length>1?'s':''} for ${items.map(x=>x.name).join(', ')}…`;
+  let todo=items.map(x=>({...x,rejected:[]}));const done=[];
+  try{
+    const ctx=rpCtx(),cmdNames=d.commander?String(d.commander).split(/\s*\+\s*/):[];
+    const ci=[...new Set(cmdNames.map(n=>(Scry.info(n)||{}).ci||'').join('').split(''))].join('')||d.colors||'';
+    for(let round=0;round<3&&todo.length;round++){
+      const ask=`You are an expert Magic: The Gathering deck builder. Pick the single BEST replacement for each card the player just cut from this deck.
+
+Format: ${d.format||'Commander'}${d.commander?'\nCommander: '+d.commander:''}
+Color identity: ${ci||'unknown'}
+Strategy: ${d.strategy||'(not stated)'}${ctx.bracket?'\nCommander Bracket: '+ctx.bracket+' (December 2026 rules: 1-2 no Game Changers, 3 up to 3 and no fast mana, 4 up to 6, 5 anything)':''}${ctx.budget?'\nBudget: '+ctx.budget:''}
+Cards in the deck now: ${d.cards.map(c=>c.qty>1?c.qty+' '+c.name:c.name).join('; ')}
+Never use these (cut by the player): ${(st.removed||[]).join('; ')||'none'}
+
+Replace:
+${todo.map(t=>`- ${t.name} (${[t.type,t.role,'mana value '+t.cmc].filter(Boolean).join(', ')})${t.rejected.length?' — already rejected: '+t.rejected.join('; '):''}`).join('\n')}
+
+For each one choose the strongest card that does the same job (or fixes the deck's biggest weakness), fits the strategy, budget and bracket, is legal in the format, is inside the color identity, and is not already in the deck. Prefer proven staples for this commander over filler. Use exact real card names. Each replacement must be different.
+Return ONLY JSON: {"replacements":[{"cut":"cut card","name":"replacement card","why":"under 12 words"}]}`;
+      let reps=[];
+      try{const res=await sample(ask,{modelTier:'complex',cache:false});const j=parse(res.text||'');reps=j&&Array.isArray(j.replacements)?j.replacements:[]}catch(e){break}
+      await lgLoad({cards:reps.filter(r=>r&&r.name).map(r=>({name:String(r.name)}))});
+      const next=[];
+      for(const t of todo){
+        const r=reps.find(x=>x&&lgN(x.cut)===lgN(t.name))||reps.find(x=>x&&x.name&&!x.used&&!x.cut);
+        const nm=r&&String(r.name||'').trim();
+        const why=nm?rpProblem(nm,{...d,cards:[...d.cards,...done.map(x=>({name:x.name,qty:1}))]},t):'no replacement was given';
+        if(nm&&!why&&!done.some(x=>lgN(x.name)===lgN(nm))){if(r)r.used=true;done.push({...t,name:nm,why:String(r.why||'')})}
+        else{t.rejected.push(nm?`${nm} (${why||'duplicate pick'})`:'nothing given');next.push(t)}
+      }
+      todo=next;
+    }
+    // put each replacement where the cut card was
+    const sorted=[...done].sort((a,b)=>a.idx-b.idx);
+    for(const r of sorted){const i=Scry.info(r.name)||{};
+      const card={name:i.name||r.name,qty:1,type:i.type?(Scry.mainType(i.type)==='Other'?'Other':Scry.mainType(i.type)):(r.type||'Other'),cmc:Math.round(i.mv||0),role:r.why,cost:i.cost||'',line:i.type||''};
+      st.deck.cards.splice(Math.min(r.idx,st.deck.cards.length),0,card)}
+    // anything still unreplaced: a basic land keeps the deck legal
+    let filled=0;
+    for(const t of todo){const col=[...(ci||'')].find(x=>LG_BASIC_OF[x]);const nm=col?LG_BASIC_OF[col]:'Wastes';
+      const ex=st.deck.cards.find(c=>c.name===nm);if(ex)ex.qty++;else st.deck.cards.push({name:nm,qty:1,type:'Land',cmc:0,role:'Land',cost:'',line:'Basic Land'});filled++}
+    st.updated=Date.now();persist();
+    toast(done.length?`Replaced: ${done.map(r=>`${items.find(x=>x.idx===r.idx)?.name||'card'} → ${r.name}`).join(', ')}${filled?` (and ${filled} basic land${filled>1?'s':''}: no legal pick found)`:''}`:filled?`Added ${filled} basic land${filled>1?'s':''} to keep the deck legal`:'Couldn’t find a replacement. Try again.');
+  }finally{
+    replacing=false;busy=false;$('#sendBtn').disabled=false;
+    if(banner)banner.hidden=true;
+    renderAll();
+    if(pendingCuts.length)scheduleReplace();
+  }
+}
 /* ---------- boot ---------- */
 setTab('chat');loadLocal();renderAll();
 (async()=>{
@@ -1805,7 +2062,7 @@ const norm=n=>String(n).toLowerCase().replace(/[’‘`]/g,"'").split(' // ')[0]
 const BASICS=new Set(['plains','island','swamp','mountain','forest','wastes','snow-covered plains','snow-covered island','snow-covered swamp','snow-covered mountain','snow-covered forest']);
 const BN=['','Exhibition','Battlecruiser','Clash','High-Power','Unlimited'];
 const LS='proving.v1';
-const OPT={table:{label:'Table',v:['1 vs 1','4-player pod'],d:'1 vs 1'},power:{label:'Opponent power',v:['Match my deck','1 Exhibition','2 Battlecruiser','3 Clash','4 High-Power','5 Unlimited'],d:'Match my deck'},style:{label:'Opponent style',v:['Mixed','Aggro','Midrange','Control','Combo','Stax'],d:'Mixed'},games:{label:'Games',v:['1','3','5'],d:'3'},watch:{label:'Watching',v:['Watch games live','Results only'],d:'Watch games live'}};
+const OPT={table:{label:'Table',v:['1 vs 1','4-player pod'],d:'1 vs 1'},power:{label:'Opponent power',v:['Match my deck','1 Exhibition','2 Battlecruiser','3 Clash','4 High-Power','5 Unlimited'],d:'Match my deck'},style:{label:'Opponent style',v:['Mixed','Aggro','Midrange','Control','Combo','Stax'],d:'Mixed'},games:{label:'Games',v:['1','3','5'],d:'3'},watch:{label:'Watching',v:['Results only','Watch games live'],d:'Results only'},detail:{label:'Game detail',v:['Quick summary','Full replay'],d:'Quick summary'}};/*SPEED4*/;
 let pick=Object.fromEntries(Object.entries(OPT).map(([k,o])=>[k,o.d]));
 let quickNext=false,pendingForge=null;
 let sample=null,db=null,userId=null,busy=false,ctrl=null,saved={},run=null,parsed={cards:[],commanders:[]},saveQ=Promise.resolve(),toastT;
@@ -1846,10 +2103,15 @@ function renderOpts(){$('#opts').innerHTML=Object.entries(OPT).map(([k,o])=>`<di
 
 /* ---------- AI helpers ---------- */
 function parseJSON(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<=a)return null;try{return JSON.parse(t.slice(a,b+1))}catch(e){return null}}
-async function ask(p,tries=2,onText,onRetry,tier='complex'){/*SPEED2*/
+async function ask(p,tries=2,onText,onRetry,tier='complex',limit=0){/*SPEED2*/
   for(let i=0;i<tries;i++){
     if(i&&onRetry)onRetry();
-    const res=await sample(p,{modelTier:tier,cache:false,signal:ctrl.signal,...(onText?{onText:({text})=>onText(text)}:{})});
+    let sig=ctrl.signal,tm=null,lc=null;
+    if(limit){lc=new AbortController();const stop=()=>lc.abort();ctrl.signal.addEventListener('abort',stop,{once:true});tm=setTimeout(()=>{lc.timedOut=true;lc.abort()},limit);sig=lc.signal}
+    let res;
+    try{res=await sample(p,{modelTier:tier,cache:false,signal:sig,...(onText?{onText:({text})=>onText(text)}:{})})}
+    catch(e){if(lc&&lc.timedOut&&!ctrl.signal.aborted)throw{code:'slow',message:'That game took too long, so it was skipped.'};throw e}
+    finally{if(tm)clearTimeout(tm)}
     const j=parseJSON(res.text||'');if(j)return j;
   }
   throw{code:'parse'};
@@ -1861,18 +2123,19 @@ let bracketP=null;
 async function readDeck(r){
   const names=[...r.commander.split(' + '),...r.list.map(c=>c.name)];
   let linked=null;try{linked=typeof MTG!=='undefined'&&MTG.get?MTG.get('scopeBracket',r.commander,r.forgeId||null,r.list.map(c=>c.name)):null}catch(e){}
-  const bq=linked&&linked.bracket?Promise.resolve(linked.bracket):ask(`You are a Magic: The Gathering Commander expert. Judge this deck's Commander bracket under the December 2026 rules: 1 Exhibition, 2 Battlecruiser, 3 Clash = up to 3 Game Changers with no fast-mana Game Changers and no two-card combos, 4 High-Power = up to 6 Game Changers, combos allowed, 5 Unlimited (cEDH, mass land denial).
+  const quickOne=r.opts.watch==='Results only'&&r.opts.detail!=='Full replay';
+  const bq=linked&&linked.bracket?Promise.resolve(linked.bracket):quickOne?Promise.resolve(null):ask(`You are a Magic: The Gathering Commander expert. Judge this deck's Commander bracket under the December 2026 rules: 1 Exhibition, 2 Battlecruiser, 3 Clash = up to 3 Game Changers with no fast-mana Game Changers and no two-card combos, 4 High-Power = up to 6 Game Changers, combos allowed, 5 Unlimited (cEDH, mass land denial).
 Commander: ${r.commander}
 ${deckText(r)}
 
 Return ONLY JSON: {"bracket":3}`,2,null,null,'quick').then(j=>parseInt(j.bracket)).catch(()=>3);
   r.bracket=3;
-  bracketP=bq.then(b=>{r.bracket=Math.min(5,Math.max(1,parseInt(b)||3));return r.bracket});
+  bracketP=bq.then(b=>{if(b==null)return r.bracket;r.bracket=Math.min(5,Math.max(1,parseInt(b)||3));return r.bracket});
   try{await Scry.get(names)}catch(x){}
   const info={};
   [...r.commander.split(' + ').map(n=>({name:n})),...r.list].forEach(c=>{const s=Scry.info(c.name);if(!s)return;const m=manaOf(s);info[norm(c.name)]={mv:Math.round(s.mv),type:Scry.mainType(s.type),mana:m,tags:m?['ramp']:[]}});
   r.info=info;
-  if(r.opts.power==='Match my deck'){await bracketP;bracketP=null}
+  if(r.opts.power==='Match my deck'&&!quickOne){await bracketP;bracketP=null}
 }
 const inf=(r,n)=>r.info[norm(n)]||{mv:BASICS.has(norm(n))?0:3,type:BASICS.has(norm(n))?'Land':'',mana:0,tags:[]};
 const isLand=(r,n)=>/land/i.test(inf(r,n).type);
@@ -2015,6 +2278,7 @@ function prepGame(r,i){
   const style=r.opts.style==='Mixed'?['Aggro','Midrange','Control','Combo','Value'][rnd(5)]:r.opts.style;
   return{n:i+1,hand,draws,bottom,mulls,first,pod,ob,style,commander:r.commander};
 }
+/*SPEED3*/const GAME_LIMIT=150000;
 async function playGame(r,i,stream=true,m=null){
   m=m||prepGame(r,i);const{hand,draws,bottom,mulls,first,pod,ob,style}=m;const show=stream&&live;
   if(show)viewerStart(m);
@@ -2030,13 +2294,13 @@ Draws, in order, one per draw step (plus any extra draws, continuing down this l
 OPPONENT${pod?'S: three opponents':''}: ${pod?`three different decks around Bracket ${ob} (${BN[ob]}), one of them ${style}`:`a Bracket ${ob} (${BN[ob]}) ${style} Commander deck`}. Keep ${pod?'each opponent deck':'the opponent deck'} inside the official December 2026 bracket limits (Brackets 1-2: no Game Changers, no two-card combos; 3 Clash: up to 3 Game Changers, no fast-mana Game Changers, no two-card combos; 4 High-Power: up to 6 Game Changers, up to 3 fast mana; no mass land denial below 5). Choose a real, fitting commander and realistic real cards for ${pod?'each':'it'}; draw for ${pod?'them':'it'} realistically.
 Turn order: the player goes ${first?'first':pod?'third':'second'}. ${pod?'In multiplayer nobody skips their first draw.':'The player going first skips their first draw.'}
 
-Rules: track lands, mana, life (40 each), commander damage (21), combat, removal and counters properly. Both sides make good decisions, including interaction against each other. Play until someone wins (or, in a pod, until the player wins or is eliminated). If nobody has won by the end of turn 14, stop and set winner "none". Count a "turn" as one full round.
+Rules: track lands, mana, life (40 each), commander damage (21), combat, removal and counters properly. Both sides make good decisions, including interaction against each other. Play until someone wins (or, in a pod, until the player wins or is eliminated). If nobody has won by the end of turn 10, stop and set winner "none". Count a "turn" as one full round.
 
 Return ONLY JSON, no code fences:
-{"opponents":[{"commander":"...","style":"..."}],"turns":[{"t":1,"drew":"card(s) the player drew this turn, or empty","you":"what the player did, under 30 words","opp":"what the opponent(s) did, under 35 words","life":{"you":40,"opp":[40${pod?',40,40':''}]},"board":{"you":["the player's permanents on the battlefield at end of this round, lands summarised as e.g. '5 lands', max 10, most important first"],"opp":[[${pod?'"opponent 1 permanents"],["opponent 2"],["opponent 3"':'"opponent permanents, same style, max 8"'}]]}}],
+{"opponents":[{"commander":"...","style":"..."}],"turns":[{"t":1,"drew":"card(s) the player drew this turn, or empty","you":"what the player did, under ${show?20:15} words","opp":"what the opponent(s) did, under ${show?25:20} words","life":{"you":40,"opp":[40${pod?',40,40':''}]}${show?`,"board":{"you":["the player's permanents at end of this round, lands summarised as e.g. '5 lands', max 6, most important first"],"opp":[[${pod?'"opponent 1 permanents"],["opponent 2"],["opponent 3"':'"opponent permanents, max 5"'}]]}`:''}}],
 Write "opponents" first and then each turn in order, so the game can be shown live as you write it."winner":"you|opponent|none","winTurn":7,"ending":"1-2 sentences on how it ended","mvp":["player's cards that mattered most"],"stuck":["player's cards that were drawn but stuck or useless"],"missing":["what the player's deck needed and lacked"],"keyMoments":["2-4 turning points"],"grade":"A-F for how the player's deck performed"}`,2,
   text=>{if(!show)return;if(!V.opps){const o=extractOpps(text);if(o)viewerOpps(o)}const t=extractTurns(text);for(let k=V.q.length;k<t.length;k++)V.q.push(t[k])},
-  ()=>{if(show)viewerReset()},'default');
+  ()=>{if(show)viewerReset()},'quick',GAME_LIMIT);
   g.pod=pod;g.first=first;g.mulls=mulls;g.hand=hand;g.style=style;g.ob=ob;g.n=i+1;
   return g;
 }
@@ -2056,7 +2320,7 @@ Games:
 ${s}
 
 Return ONLY JSON: {"verdict":"2-3 sentences","rating":7.0,"strengths":["..."],"problems":[{"issue":"...","evidence":"from the games or stats"}],"upgrades":[{"add":"real card","cut":"card in the deck","why":"tie it to what happened"}],"mana":"advice on lands and ramp","play":["piloting tips learned from the games"],"nextTest":"what to test next"}
-Give 6-8 upgrades, each cutting a different card that is actually in the deck. rating 1-10 with one decimal.`);
+Give 5-7 upgrades, each cutting a different card that is actually in the deck. Keep every text short and specific. rating 1-10 with one decimal.`);
 }
 
 /* ---------- run ---------- */
@@ -2086,15 +2350,43 @@ async function playParallel(n,start){
   if(firstErr)toast('One game didn’t finish, so the report uses the others.');
 }
 async function playWatched(n,start){
-  let nextP=null,nextM=null;
+  /* watch game 1 while the other games play in the background at the same time */
+  const bg=[];for(let k=1;k<n;k++){const m=prepGame(run,start+k);const p=playGame(run,start+k,false,m);p.catch(()=>{});bg.push({m,p})}
   for(let i=0;i<n;i++){
     setSteps(n,2+i);let g;
-    if(nextP){viewerStart(nextM);g=await nextP;nextP=null;if(g.opponents)viewerOpps(g.opponents)}
-    else g=await playGame(run,start+i,true);
+    try{
+      if(i===0)g=await playGame(run,start,true);
+      else{const{m,p}=bg[i-1];viewerStart(m);g=await p;if(g.opponents)viewerOpps(g.opponents)}
+    }catch(e){if(e&&e.code==='slow'){toast('Game '+(start+i+1)+' took too long, so it was skipped.');viewerReset();continue}throw e}
     run.games.push(g);run.updated=Date.now();persist();
-    if(i+1<n){nextM=prepGame(run,start+i+1);nextP=playGame(run,start+i+1,false,nextM);nextP.catch(()=>{})}
     viewerFinish(g);await viewerDrain();
   }
+}
+/* Quick summary: one AI request plays every game as a summary and writes the coach's report */
+async function quickGames(n,start,withCoach){
+  const ms=Array.from({length:n},(_,k)=>prepGame(run,start+k));
+  const gd=run.gold,pod=run.opts.table==='4-player pod',r=run,match=run.opts.power==='Match my deck';
+  const games=ms.map(m=>`GAME ${m.n}: the player goes ${m.first?'first':pod?'third':'second'}. Opening hand after ${m.mulls} mulligan${m.mulls===1?'':'s'}: ${m.hand.join('; ')}${m.bottom.length?` (put on the bottom: ${m.bottom.join('; ')})`:''}. Draws in order: ${m.draws.slice(0,24).join('; ')}. Opponent${pod?'s: three decks':':'} ${match?'at the same bracket as the player’s deck':`around Bracket ${m.ob} (${BN[m.ob]})`}, ${m.style}.`).join('\n');
+  setGameSteps(n,0);
+  const j=await ask(`You are simulating Magic: The Gathering Commander games as a strong, rules-accurate player piloting every deck, then coaching the player. Play each game below in your head, realistically, using the player's real shuffled cards exactly in order (never a card from their deck that has not been drawn, except the commander from the command zone). Opponent decks follow the official December 2026 Commander Bracket limits for their bracket. ${pod?'Each game is a 4-player pod.':'Each game is 1 vs 1.'} Life 40, commander damage 21. If nobody has won by the end of turn 10, the game has no result.
+
+YOUR DECK (the player's) — Commander: ${r.commander}
+${deckText(r)}
+
+${games}
+
+Solo stats (${gd.N} hands): keep 7 ${gd.keep7}%, mana screw ${gd.screw}%, flood ${gd.flood}%, commander cast by turn 4 ${gd.cmdBy[3]}%, ${gd.lands} lands, ${gd.ramp} ramp, average mana value ${gd.avg}.
+
+Return ONLY JSON, no code fences, writing the games first:
+{"bracket":3,"games":[{"n":1,"opponents":[{"commander":"...","style":"..."}],"winner":"you|opponent|none","winTurn":7,"ending":"1-2 sentences","mvp":["player's cards that mattered"],"stuck":["player's cards stuck or useless"],"missing":["what the deck lacked"],"keyMoments":["2-3 short turning points"],"grade":"A-F"}]${withCoach?`,"coach":{"verdict":"2-3 sentences","rating":7.0,"strengths":["..."],"problems":[{"issue":"...","evidence":"from the games or stats"}],"upgrades":[{"add":"real card","cut":"card in the deck","why":"tie it to the games"}],"mana":"lands and ramp advice","play":["piloting tips"],"nextTest":"what to test next"}`:''}}
+"bracket" is your judgement of the player's deck (1-5, December 2026 rules). One entry per game, in order.${withCoach?' In "coach", give 5-7 upgrades, each cutting a different card that is in the deck; rating 1-10 with one decimal. Keep every text short and specific.':''}`,2,
+    text=>{setGameSteps(n,Math.min(n,(text.match(/"grade"\s*:/g)||[]).length))},null,'default',GAME_LIMIT+90000);
+  const G=L(j.games).slice(0,n);if(!G.length)throw{code:'parse'};
+  G.forEach((g,k)=>{const m=ms[k];Object.assign(g,{turns:[],quick:true,pod,first:m.first,mulls:m.mulls,hand:m.hand,style:m.style,ob:m.ob,n:m.n});run.games.push(g)});
+  if(parseInt(j.bracket))run.bracket=Math.min(5,Math.max(1,parseInt(j.bracket)));
+  if(match)run.games.slice(-G.length).forEach(g=>g.ob=run.bracket);
+  const c=j.coach;if(withCoach&&c&&typeof c.verdict==='string'&&Array.isArray(c.upgrades))run.coach=c;
+  run.updated=Date.now();persist();setGameSteps(n,n);
 }
 async function go(n,fresh){
   busy=true;ctrl=new AbortController();$('#go').disabled=true;$('#stop').hidden=false;
@@ -2103,16 +2395,21 @@ async function go(n,fresh){
   try{
     if(fresh){setSteps(n,0);await readDeck(run);setSteps(n,1);await new Promise(r=>setTimeout(r,30));goldfish(run);}
     const start=run.games.length;V.total=start+n;
-    if(live)await playWatched(n,start);else await playParallel(n,start);
+    const quick=!live&&run.opts.detail!=='Full replay';let coached=false;
+    if(live)await playWatched(n,start);
+    else if(quick){const withCoach=start===0;
+      try{await quickGames(n,start,withCoach);coached=withCoach&&!!run.coach}
+      catch(e){if(!e||(e.code!=='parse'&&e.code!=='slow')||ctrl.signal.aborted)throw e;run.games.length=start;await playParallel(n,start)}}
+    else await playParallel(n,start);
     if(bracketP){await bracketP;bracketP=null}
     setSteps(n,2+n);if(live)viewerStatus('All games played. The coach is writing your report…');
-    await coach(run);setSteps(n,3+n);
+    if(!coached)await coach(run);setSteps(n,3+n);
     run.updated=Date.now();persist();hideArena();renderRes();
   }catch(e){
     hideArena();
     if(e?.name==='AbortError'||ctrl?.signal.aborted){if(run.games.length&&run.gold){persist();renderRes();toast('Stopped. Showing the games played so far.')}else{showSetup();$('#err').textContent='Stopped.'}}
     else{
-      const msg=e?.code==='not_granted'?'Switch on an AI in Menu (free options available), or press Test hands only (no AI).':e?.code==='rate_limited'?'The AI is busy or out of free requests. Try again later, or press Test hands only (no AI).':'Something went wrong. '+(run?.games.length?'Your finished games are saved; ':'')+'Try again.';
+      const msg=e?.code==='not_granted'?'Switch on an AI in Menu (free options available), or press Test hands only (no AI).':e?.code==='rate_limited'?'The AI is busy or out of free requests. Try again later, or press Test hands only (no AI).':e?.code==='slow'?'The AI took too long to play these games. Try 1 game, a 1 vs 1 table, or Results only, which is quickest.':'Something went wrong. '+(run?.games.length?'Your finished games are saved; ':'')+'Try again.';
       if(run?.games.length&&run.gold){persist();renderRes();toast(msg)}else{showSetup();$('#err').textContent=msg}
     }
   }finally{busy=false;ctrl=null;$('#go').disabled=false;$('#stop').hidden=true}
