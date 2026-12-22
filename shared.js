@@ -51,9 +51,13 @@ function waitFrom(res,body,fallback){
 async function failFrom(res,prov){
   let body={};try{body=await res.json()}catch(e){}
   const msg=String(body?.error?.message||body?.message||('status '+res.status));
+  const whole=JSON.stringify(body);
+  if(prov==='gemini'&&/FREE_TIER_VERIFICATION|verif(y|ication)/i.test(whole))return new AIError('verify',msg);
+  if(prov==='gemini'&&res.status===403&&/PERMISSION_DENIED/.test(whole)&&!/api key|api_key/i.test(msg))return new AIError('no_free',msg);
   if(res.status===401||res.status===403||(res.status===400&&/api key|api_key|invalid.*key|key.*invalid/i.test(msg)))return new AIError('bad_key',msg);
+  if(prov==='gemini'&&res.status===429&&/limit:\s*0\b|"quotaValue"\s*:\s*"0"/i.test(whole))return new AIError('no_free',msg);
   if(res.status===429||res.status===529||res.status===503){
-    const all=JSON.stringify(body);
+    const all=whole;
     const daily=/per.?day|perday|daily|free-models-per-day|RequestsPerDay/i.test(all)||(prov==='openrouter'&&+(res.headers.get('x-ratelimit-limit')||0)>=50);
     const credit=/credit|balance|billing/i.test(msg);
     if(credit)return new AIError('no_credit',msg);
@@ -74,10 +78,16 @@ async function callAnthropic(key,model,messages,opts){
   });
   return{text,truncated:stop==='max_tokens'};
 }
+let geminiNoThoughts={};
 async function callGemini(key,model,messages,opts){
   const body={contents:messages.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:String(m.content)}]})),generationConfig:{maxOutputTokens:16000}};
+  /* Ask for thought summaries as they happen: they keep data flowing while the model thinks, so phones don't drop a silent connection. Hidden from the answer. */
+  if(!geminiNoThoughts[model])body.generationConfig.thinkingConfig={includeThoughts:true};
   const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':streamGenerateContent?alt=sse',{method:'POST',signal:opts.signal,headers:{'content-type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
-  if(!res.ok)throw await failFrom(res,'gemini');
+  if(!res.ok){
+    if((res.status===400||res.status===429)&&body.generationConfig.thinkingConfig){let m='';try{m=JSON.stringify(await res.clone().json())}catch(e){}
+      if(/think/i.test(m)||(res.status===429&&/limit:\s*0\b|"quotaValue"\s*:\s*"0"/i.test(m))){geminiNoThoughts[model]=true;return callGemini(key,model,messages,opts)}}
+    throw await failFrom(res,'gemini')}
   let text='',stop=null;
   await readSSE(res,ev=>{
     if(ev.error)throw new AIError(ev.error.code===429?'rate_limited':'api_error',ev.error.message,{wait:20000});
@@ -102,6 +112,11 @@ async function callOpenRouter(key,model,messages,opts){
   return{text,truncated:stop==='length'};
 }
 const CALL={anthropic:callAnthropic,gemini:callGemini,openrouter:callOpenRouter};
+function netMessage(name,partway){
+  if(navigator.onLine===false)return 'You’re offline. Connect to the internet and try again.';
+  if(partway)return 'The connection to '+name+' dropped partway through. On a phone, keep MTG Deck Tools open on screen while the AI works, then try again.';
+  return 'Couldn’t reach '+name+'. Check your internet connection. If it’s working, something may be blocking '+name+': an ad blocker or privacy setting, a school or work network, or a VPN. Turn it off for this site or try another network, then try again.';
+}
 
 /* Same interface the apps used on claude.ai: sample(input, {onText, signal}) -> {text, truncated} */
 async function sample(input,opts={}){
@@ -109,14 +124,24 @@ async function sample(input,opts={}){
   if(!key){openSettings('Pick an AI and add its key to use the AI features. The free options take about two minutes to set up.');throw new AIError('not_granted','No AI key yet')}
   const messages=typeof input==='string'?[{role:'user',content:input}]:input;
   let models=[s.models[pid]||P.def,...P.alts.filter(m=>m!==(s.models[pid]||P.def))];
+  let netTries=0;
   for(let attempt=0;;attempt++){
+    let got=false;
+    const o={...opts,onText:x=>{got=true;if(opts.onText){try{opts.onText(x)}catch(err){try{console.error('[MTG Deck Tools] display error while streaming',err)}catch(e2){}}}}};
     try{
-      return await CALL[pid](key,models[0],messages,opts);
+      return await CALL[pid](key,models[0],messages,o);
     }catch(e){
       if(e&&e.name==='AbortError')throw e;
-      if(!(e instanceof AIError)){notify('Couldn’t reach '+P.name+'. Check your internet connection.');throw new AIError('network',String(e))}
+      if(!(e instanceof AIError)){
+        /* connection problem: try again by itself (only if nothing was shown yet), then explain */
+        if(!got&&netTries<2&&!(opts.signal&&opts.signal.aborted)&&navigator.onLine!==false&&e instanceof TypeError){netTries++;await new Promise(r=>setTimeout(r,netTries*2500));continue}
+        const netLike=e instanceof TypeError&&/load failed|failed to fetch|network|fetch|connection|internet|offline|aborted/i.test(String(e.message||''));
+        notify(netLike||navigator.onLine===false?netMessage(P.name,got):'Something went wrong while talking to '+P.name+' ('+String(e&&e.message||e).slice(0,120)+'). Try again; if it keeps happening, tell the person who shared this app.');
+        throw new AIError('network',String(e))}
       if(e.code==='bad_key'){openSettings(P.name+' rejected the key. Check it, or pick another AI.');throw new AIError('not_granted',e.message)}
-      if(e.code==='no_model'&&models.length>1){models.shift();const ss=settings.get();ss.models[pid]=models[0];settings.set(ss);continue}
+      if((e.code==='no_model'||e.code==='no_free')&&models.length>1){models.shift();const ss=settings.get();ss.models[pid]=models[0];settings.set(ss);continue}
+      if(e.code==='verify'){openSettings('Google needs a quick one-time check before your free Gemini key works. Open aistudio.google.com, follow the verification prompt (usually scanning a QR code with your phone), then try again.');throw new AIError('not_granted',e.message)}
+      if(e.code==='no_free'){const ss=settings.get();if(s.models[pid])ss.models[pid]=s.models[pid];else delete ss.models[pid];settings.set(ss);openSettings('Google says this key’s project has no free Gemini allowance. In Google AI Studio, open the API keys page and create a new key in a new project, then paste it here. If Google asks you to verify your account, do that first.');throw new AIError('not_granted',e.message)}
       if(e.code==='no_credit'){if(pid==='anthropic')notify('Your Anthropic account is out of credit. Add some at console.anthropic.com → Billing.');else showLimit(pid,true);throw new AIError('rate_limited',e.message)}
       if(e.code==='rate_limited'){
         const wait=Math.min(Math.max(e.wait||20000,3000),65000);
@@ -254,7 +279,16 @@ async function checkKey(p,k){
     anthropic:()=>fetch('https://api.anthropic.com/v1/models?limit=1',{headers:{'x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}})}[p];
   const who=PROV[p].name.replace(/^(Google|Anthropic) /,'');
   if(p==='gemini'&&k.length<30)return{ok:false,msg:'That looks too short to be a key. Copy the whole key, with nothing before or after it.'};
-  let res;try{res=await ask()}catch(e){return{ok:false,msg:'Couldn’t reach '+who+'. Check your internet connection and try again.'}}
+  let res;try{res=await ask()}catch(e){try{await new Promise(r=>setTimeout(r,1500));res=await ask()}catch(e2){return{ok:false,msg:netMessage(who,false)}}}
+  if(res.ok&&p==='gemini'){
+    /* also try one tiny request, so a key without free allowance or needing verification is caught now */
+    const m=(settings.get().models||{}).gemini||PROV.gemini.def;let g,body={};
+    try{g=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent',{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':k},body:JSON.stringify({contents:[{role:'user',parts:[{text:'Reply with OK'}]}],generationConfig:{maxOutputTokens:5}})});try{body=await g.json()}catch(e){}}catch(e){g=null}
+    const w=JSON.stringify(body);
+    if(g&&/FREE_TIER_VERIFICATION|verif(y|ication)/i.test(w))return{ok:false,msg:'The key is real, but Google needs a quick one-time check first. Open aistudio.google.com, follow the verification prompt (usually a QR code to scan with your phone), then press Check key again.'};
+    if(g&&g.status===429&&/limit:\s*0\b|"quotaValue"\s*:\s*"0"/i.test(w))return{ok:false,msg:'The key is real, but its Google project has no free allowance. In Google AI Studio, create a new key in a new project and paste that one.'};
+    if(g&&g.status===429)return{ok:true,msg:'✓ This key works, but it’s at its free limit for the moment. Save it; it will work again shortly.'};
+  }
   if(res.ok)return{ok:true,msg:'✓ This key works. Press Save to use it.'};
   if(res.status===429)return{ok:true,msg:'✓ This key is valid, but it’s at its limit for now. Save it; it will work again shortly.'};
   if(res.status===400||res.status===401||res.status===403)return{ok:false,msg:who+' didn’t accept this key. Make sure you copied all of it, or create a new key and try again.'};
